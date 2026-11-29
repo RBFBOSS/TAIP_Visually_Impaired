@@ -11,7 +11,7 @@ class DocumentRepository:
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def get_by_id(self, document_id: uuid.UUID) -> Document | None:
+    def find_by_id(self, document_id: uuid.UUID) -> Document | None:
         try:
             return self._db.get(Document, document_id)
         except SQLAlchemyError as exc:

@@ -656,7 +656,6 @@ The six HTML pages, one stylesheet, and one script below were built outside the 
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="container">
     <p class="brand">EVIS <small>Education for visually impaired students</small></p>
@@ -758,7 +757,6 @@ The six HTML pages, one stylesheet, and one script below were built outside the 
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="container">
     <p class="brand">EVIS <small>Education for visually impaired students</small></p>
@@ -859,7 +857,6 @@ The six HTML pages, one stylesheet, and one script below were built outside the 
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="container">
     <p class="brand">EVIS <small>Education for visually impaired students</small></p>
@@ -949,7 +946,6 @@ The six HTML pages, one stylesheet, and one script below were built outside the 
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="container">
     <p class="brand">EVIS <small>Education for visually impaired students</small></p>
@@ -1026,7 +1022,6 @@ The six HTML pages, one stylesheet, and one script below were built outside the 
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="container">
     <p class="brand">EVIS <small>Education for visually impaired students</small></p>
@@ -1145,7 +1140,6 @@ The six HTML pages, one stylesheet, and one script below were built outside the 
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="container">
     <p class="brand">EVIS <small>Education for visually impaired students</small></p>

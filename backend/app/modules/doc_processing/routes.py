@@ -1,0 +1,90 @@
+from typing import Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from .dependencies import get_document_service
+from .document_service import (
+    AiGenerationError,
+    DocumentNotFoundError,
+    DocumentService,
+    PageSelectionError,
+)
+from .schemas import StudyMaterialResponse, DocumentResponse, DocumentDetailResponse
+from app.models.enums import ProcessingStatus
+from app.modules.doc_processing.helpers.exceptions import PdfExtractionError
+
+from typing import List
+
+router = APIRouter(prefix="/documents", tags=["AI Generation"])
+
+
+@router.get("", response_model=List[DocumentResponse])
+def list_documents(
+    document_status: Optional[ProcessingStatus] = Query(default=None, alias="status"),
+    service: DocumentService = Depends(get_document_service),
+):
+    documents = service.listDocuments(status=document_status)
+    return [DocumentResponse.from_domain(document) for document in documents]
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    document_id: UUID,
+    service: DocumentService = Depends(get_document_service),
+):
+    try:
+        service.deleteDocument(document_id)
+    except DocumentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.get("/{document_id}", response_model=DocumentDetailResponse)
+def get_document(
+    document_id: UUID,
+    service: DocumentService = Depends(get_document_service),
+):
+    try:
+        return DocumentDetailResponse.from_domain(service.loadDocument(document_id))
+    except DocumentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.post("/{document_id}/process", response_model=DocumentDetailResponse)
+def process_document(
+    document_id: UUID,
+    service: DocumentService = Depends(get_document_service),
+):
+    try:
+        return DocumentDetailResponse.from_domain(service.processDocument(document_id))
+    except DocumentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except PdfExtractionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
+
+    
+@router.post("/{document_id}/generate", response_model=StudyMaterialResponse)
+def generate_study_material(
+    document_id: UUID,
+    fromPage: int = Query(default=1, ge=1),
+    toPage: Optional[int] = Query(default=None, ge=1),
+    service: DocumentService = Depends(get_document_service),
+):
+    try:
+        document = service.generateStudyMaterial(document_id, fromPage, toPage)
+        return StudyMaterialResponse.from_domain(document)
+    except DocumentNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except PageSelectionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
+    except AiGenerationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        )

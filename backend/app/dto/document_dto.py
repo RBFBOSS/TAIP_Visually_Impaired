@@ -11,7 +11,9 @@ class DocumentUploadResultDTO:
     filename: str
     storage_path: str
     size_bytes: int
+    page_count: int
     sha256: str | None
     status: str
     uploaded_at: datetime
     download_url: str | None = None
+    text: str | None = ""

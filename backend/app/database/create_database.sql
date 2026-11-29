@@ -160,6 +160,8 @@ CREATE TABLE IF NOT EXISTS documents (
     storage_path VARCHAR(1024) NOT NULL DEFAULT '',
     content_type VARCHAR(100) NOT NULL DEFAULT 'application/pdf',
     size_bytes BIGINT NOT NULL DEFAULT 0,
+    page_count INTEGER,
+    text TEXT,
     sha256 VARCHAR(64),
     status processing_status NOT NULL DEFAULT 'UPLOADED',
     uploaded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -175,7 +177,10 @@ CREATE TABLE IF NOT EXISTS documents (
         ON DELETE SET NULL,
 
     CONSTRAINT ck_documents_size_bytes
-        CHECK (size_bytes >= 0)
+        CHECK (size_bytes >= 0),
+
+    CONSTRAINT ck_documents_page_count
+        CHECK (page_count IS NULL OR page_count > 0)
 );
 
 CREATE TABLE IF NOT EXISTS document_sections (

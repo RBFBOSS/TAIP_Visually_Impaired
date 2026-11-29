@@ -73,7 +73,7 @@ export default function CreateAccountPage() {
       ])
       return
     }
-    navigate('/account-created')
+    navigate('/studyroom')
   }
 
   return (

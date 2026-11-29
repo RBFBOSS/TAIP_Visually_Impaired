@@ -28,6 +28,7 @@ class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (
         CheckConstraint("size_bytes >= 0", name="ck_documents_size_bytes"),
+        CheckConstraint("page_count IS NULL OR page_count > 0", name="ck_documents_page_count"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -47,6 +48,8 @@ class Document(Base):
     storage_path: Mapped[str] = mapped_column(String(1024), default="", nullable=False)
     content_type: Mapped[str] = mapped_column(String(100), default="application/pdf", nullable=False)
     size_bytes: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    page_count: Mapped[int | None] = mapped_column(Integer)
+    text: Mapped[str | None] = mapped_column(Text)
     sha256: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[ProcessingStatus] = mapped_column(
         Enum(ProcessingStatus, name="processing_status", create_type=False),

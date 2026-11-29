@@ -5,6 +5,8 @@ import Layout from './components/Layout'
 import AccountCreatedPage from './pages/AccountCreatedPage'
 import CreateAccountPage from './pages/CreateAccountPage'
 import DocumentsPage from './pages/DocumentsPage'
+import StudyRoomPage from './pages/StudyRoomPage'
+import LessonPage from './pages/LessonPage'
 import NotFoundPage from './pages/NotFoundPage'
 import SignInPage from './pages/SignInPage'
 
@@ -28,7 +30,7 @@ function RequireSignedIn({ children }: { children: ReactNode }) {
 
 function Home() {
   const { session } = useAuth()
-  return <Navigate to={session === null ? '/sign-in' : '/documents'} replace />
+  return <Navigate to={session === null ? '/sign-in' : '/studyroom'} replace />
 }
 
 function App() {
@@ -67,6 +69,14 @@ function App() {
               <DocumentsPage />
             </RequireSignedIn>
           }
+        />
+        <Route 
+          path="/studyroom" 
+          element={<StudyRoomPage />} 
+        />
+        <Route 
+          path="/studyroom/:documentId" 
+          element={<LessonPage />} 
         />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

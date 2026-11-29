@@ -10,8 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client
 
 from app.database.base import check_database_connection
-from app.modules.flashcards.api.routes import router as flashcards_router
-from app.modules.pdf_upload.api.routes import router as pdf_upload_router
+from app.modules.pdf_upload.routes import router as pdf_upload_router
+from app.modules.doc_processing.routes import router as doc_processing_router
+from app.modules.materials.routes import router as materials_router
 from app.modules.pdf_upload.repositories.supabase_storage import SupabasePdfStorageRepository
 
 
@@ -43,5 +44,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(flashcards_router)
 app.include_router(pdf_upload_router)
+app.include_router(doc_processing_router)
+app.include_router(materials_router)
