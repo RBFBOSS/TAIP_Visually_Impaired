@@ -7,7 +7,7 @@ from app.models.documents import (
     SectionSummary,
 )
 from app.models.learning import Citation, Deck, Flashcard
-from app.models.reviews import FsrsState, ReviewLog, ReviewSession
+from app.models.reviews import FsrsState, ReviewLog, ReviewSession, ReviewSkip
 from app.models.users import StudentValidator, User
 
 __all__ = [
@@ -24,5 +24,6 @@ __all__ = [
     "Citation",
     "ReviewSession",
     "ReviewLog",
+    "ReviewSkip",
     "FsrsState",
 ]

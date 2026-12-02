@@ -7,6 +7,7 @@ import CreateAccountPage from './pages/CreateAccountPage'
 import DocumentsPage from './pages/DocumentsPage'
 import StudyRoomPage from './pages/StudyRoomPage'
 import LessonPage from './pages/LessonPage'
+import QuizPage from './pages/QuizPage'
 import NotFoundPage from './pages/NotFoundPage'
 import SignInPage from './pages/SignInPage'
 
@@ -78,6 +79,7 @@ function App() {
           path="/studyroom/:documentId" 
           element={<LessonPage />} 
         />
+        <Route path="/studyroom/:documentId/quiz" element={<QuizPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Layout>

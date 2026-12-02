@@ -34,6 +34,12 @@ class ReviewSession(Base):
         nullable=False,
         index=True,
     )
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("documents.id", name="fk_review_sessions_document", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -57,6 +63,7 @@ class ReviewLog(Base):
     __tablename__ = "review_logs"
     __table_args__ = (
         CheckConstraint("response_latency_ms >= 0", name="ck_review_logs_response_latency"),
+        CheckConstraint("time_spent_ms >= 0", name="ck_review_logs_time_spent"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -77,6 +84,7 @@ class ReviewLog(Base):
         nullable=False,
     )
     response_latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    time_spent_ms: Mapped[int | None] = mapped_column(Integer)
     reviewed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -86,6 +94,33 @@ class ReviewLog(Base):
 
     session: Mapped["ReviewSession"] = relationship(back_populates="logs")
     flashcard: Mapped["Flashcard"] = relationship(back_populates="review_logs")
+
+
+class ReviewSkip(Base):
+    __tablename__ = "review_skips"
+    __table_args__ = (
+        UniqueConstraint("session_id", "flashcard_id", name="uq_review_skips_session_flashcard"),
+        CheckConstraint("time_spent_ms >= 0", name="ck_review_skips_time_spent"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("review_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    flashcard_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("flashcards.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    time_spent_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    skipped_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
 
 
 class FsrsState(Base):
@@ -119,6 +154,7 @@ class FsrsState(Base):
         default=FsrsCardState.NEW,
         nullable=False,
     )
+    step: Mapped[int | None] = mapped_column(Integer)
     stability: Mapped[float | None] = mapped_column(Float)
     difficulty: Mapped[float | None] = mapped_column(Float)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)

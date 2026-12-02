@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Annotated, List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -13,18 +13,18 @@ from .document_service import (
 from .schemas import StudyMaterialResponse, DocumentResponse, DocumentDetailResponse
 from app.models.enums import ProcessingStatus
 from app.modules.doc_processing.helpers.exceptions import PdfExtractionError
-
-from typing import List
+from app.modules.pdf_upload.dependencies import CurrentUser, get_current_user
 
 router = APIRouter(prefix="/documents", tags=["AI Generation"])
 
 
 @router.get("", response_model=List[DocumentResponse])
 def list_documents(
-    document_status: Optional[ProcessingStatus] = Query(default=None, alias="status"),
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: DocumentService = Depends(get_document_service),
+    document_status: Optional[ProcessingStatus] = Query(default=None, alias="status"),
 ):
-    documents = service.listDocuments(status=document_status)
+    documents = service.list_student_documents(current_user.id, status=document_status)
     return [DocumentResponse.from_domain(document) for document in documents]
 
 
@@ -42,10 +42,13 @@ def delete_document(
 @router.get("/{document_id}", response_model=DocumentDetailResponse)
 def get_document(
     document_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: DocumentService = Depends(get_document_service),
 ):
     try:
-        return DocumentDetailResponse.from_domain(service.loadDocument(document_id))
+        return DocumentDetailResponse.from_domain(
+            service.load_student_document(current_user.id, document_id)
+        )
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 

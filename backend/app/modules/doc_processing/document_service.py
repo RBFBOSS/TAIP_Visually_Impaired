@@ -45,6 +45,22 @@ class DocumentService:
             documents = [document for document in documents if document.status == status]
         return documents
 
+    def list_student_documents(
+        self, student_id: UUID, status: Optional[ProcessingStatus] = None
+    ) -> List[Document]:
+        """Returns the student's documents, newest first, optionally filtered by status."""
+        documents = self.repository.list_by_student(student_id)
+        if status is not None:
+            documents = [document for document in documents if document.status == status]
+        return documents
+
+    def load_student_document(self, student_id: UUID, document_id: UUID) -> Document:
+        """Loads a document only when it belongs to the student."""
+        document = self.loadDocument(document_id)
+        if document.student_id != student_id:
+            raise DocumentNotFoundError(f"Document with ID {document_id} was not found.")
+        return document
+
     def deleteDocument(self, id: UUID) -> None:
         """Deletes a document or raises when the requested document is missing."""
         self.loadDocument(id)

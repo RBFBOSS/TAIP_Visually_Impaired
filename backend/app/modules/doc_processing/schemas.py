@@ -21,21 +21,24 @@ class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    title: str
     filename: str
     status: ProcessingStatus
     uploaded_at: datetime
+    page_count: Optional[int] = None
 
     @classmethod
     def from_domain(cls, document: Document) -> "DocumentResponse":
         return cls(
             id=document.id,
+            title=document.title,
             filename=document.filename,
             status=document.status,
             uploaded_at=document.uploaded_at,
+            page_count=document.page_count,
         )
 
 class DocumentDetailResponse(DocumentResponse):
-    page_count: Optional[int]
     preview: Optional[str]
 
     @classmethod
@@ -43,7 +46,6 @@ class DocumentDetailResponse(DocumentResponse):
         base = DocumentResponse.from_domain(document).model_dump()
         return cls(
             **base,
-            page_count=document.page_count,
             preview=document.text[:30] if document.text is not None else None,
         )
 

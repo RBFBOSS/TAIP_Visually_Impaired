@@ -6,6 +6,8 @@ import {
   fetchLessonSummary,
   type FlashcardResponse,
 } from "../api/lessons";
+import { usePageTitle } from "../hooks/usePageTitle";
+import { useRouteFocus } from "../hooks/useRouteFocus";
 
 type ViewMode = "menu" | "summary" | "flashcards";
 
@@ -32,6 +34,10 @@ export default function LessonPage() {
   const [flashcards, setFlashcards] = useState<FlashcardResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const heading = errorMsg ? "Unable to display lesson" : title || "Lesson";
+
+  usePageTitle(`${errorMsg ? "Error: " : ""}${heading} – EVIS`);
+  useRouteFocus("lesson-heading");
 
   useEffect(() => {
     let cancelled = false;
@@ -101,27 +107,7 @@ export default function LessonPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <main id="main-content" className="container" tabIndex={-1}>
-        <p aria-live="polite">Loading lesson...</p>
-      </main>
-    );
-  }
-
-  if (errorMsg) {
-    return (
-      <main id="main-content" className="container" tabIndex={-1}>
-        <div className="error-summary" role="alert">
-          <h2>Unable to display lesson</h2>
-          <p className="error-message">{errorMsg}</p>
-        </div>
-        <Link to="/studyroom" className="button button--secondary">
-          Back to Study Room
-        </Link>
-      </main>
-    );
-  }
+  const ready = !loading && !errorMsg;
 
   return (
     <main id="main-content" className="container" tabIndex={-1}>
@@ -129,40 +115,58 @@ export default function LessonPage() {
         <Link to="/studyroom">Back to Study Room</Link>
       </p>
 
-      <h1>{title}</h1>
-      <p className="hint">Source file: {filename}</p>
-
-      <section
-        className="document-section"
-        aria-label="Choose how to study this lesson"
-      >
-        <h2>What would you like to view?</h2>
-        <div className="button-group">
-          <button
-            type="button"
-            className={`button ${
-              mode === "summary" ? "button--primary" : "button--secondary"
-            }`}
-            aria-pressed={mode === "summary"}
-            onClick={() => handleSelectMode("summary")}
-          >
-            Summary
-          </button>
-
-          <button
-            type="button"
-            className={`button ${
-              mode === "flashcards" ? "button--primary" : "button--secondary"
-            }`}
-            aria-pressed={mode === "flashcards"}
-            onClick={() => handleSelectMode("flashcards")}
-          >
-            Flashcards
-          </button>
+      <h1 id="lesson-heading" tabIndex={-1}>{heading}</h1>
+      {loading && <p role="status">Loading lesson…</p>}
+      {errorMsg && (
+        <div className="error-summary" role="alert">
+          <p className="error-message">{errorMsg}</p>
         </div>
-      </section>
+      )}
+      {ready && <p className="hint">Source file: {filename}</p>}
 
-      {mode === "summary" && (
+      {ready && (
+        <section
+          className="document-section"
+          aria-label="Choose how to study this lesson"
+        >
+          <h2>What would you like to view?</h2>
+          <div className="button-group">
+            <button
+              type="button"
+              className={`button ${
+                mode === "summary" ? "button--primary" : "button--secondary"
+              }`}
+              aria-pressed={mode === "summary"}
+              onClick={() => handleSelectMode("summary")}
+            >
+              Summary
+            </button>
+
+            <button
+              type="button"
+              className={`button ${
+                mode === "flashcards" ? "button--primary" : "button--secondary"
+              }`}
+              aria-pressed={mode === "flashcards"}
+              onClick={() => handleSelectMode("flashcards")}
+            >
+              Flashcards
+            </button>
+
+            {documentId && (
+              <Link
+                to={`/studyroom/${documentId}/quiz`}
+                state={{ lessonTitle: title }}
+                className="button button--secondary"
+              >
+                Quiz
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
+
+      {ready && mode === "summary" && (
         <section className="document-section" aria-label="Lesson summary">
           <h2>Summary</h2>
           {summaryText ? (
@@ -182,8 +186,7 @@ export default function LessonPage() {
           )}
         </section>
       )}
-
-      {mode === "flashcards" && (
+      {ready && mode === "flashcards" && (
         <section className="document-section" aria-label="Lesson flashcards">
           <h2>Flashcards</h2>
           {flashcards.length === 0 ? (
@@ -208,6 +211,7 @@ export default function LessonPage() {
           )}
         </section>
       )}
+
     </main>
   );
 }

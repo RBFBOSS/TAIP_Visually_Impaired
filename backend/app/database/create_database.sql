@@ -301,6 +301,7 @@ CREATE TABLE IF NOT EXISTS document_processing_summaries (
 CREATE TABLE IF NOT EXISTS review_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL,
+    document_id UUID NOT NULL,
     started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ended_at TIMESTAMPTZ,
     status session_status NOT NULL DEFAULT 'ACTIVE',
@@ -308,6 +309,11 @@ CREATE TABLE IF NOT EXISTS review_sessions (
     CONSTRAINT fk_review_sessions_user
         FOREIGN KEY (user_id)
         REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_review_sessions_document
+        FOREIGN KEY (document_id)
+        REFERENCES documents(id)
         ON DELETE CASCADE,
 
     CONSTRAINT ck_review_sessions_time_range
@@ -320,6 +326,7 @@ CREATE TABLE IF NOT EXISTS review_logs (
     flashcard_id UUID NOT NULL,
     rating recall_rating NOT NULL,
     response_latency_ms INTEGER NOT NULL,
+    time_spent_ms INTEGER CONSTRAINT ck_review_logs_time_spent CHECK (time_spent_ms >= 0),
     reviewed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_review_logs_session
@@ -336,11 +343,23 @@ CREATE TABLE IF NOT EXISTS review_logs (
         CHECK (response_latency_ms >= 0)
 );
 
+CREATE TABLE IF NOT EXISTS review_skips (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id UUID NOT NULL REFERENCES review_sessions(id) ON DELETE CASCADE,
+    flashcard_id UUID NOT NULL REFERENCES flashcards(id) ON DELETE CASCADE,
+    time_spent_ms INTEGER NOT NULL,
+    skipped_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_review_skips_session_flashcard UNIQUE (session_id, flashcard_id),
+    CONSTRAINT ck_review_skips_time_spent CHECK (time_spent_ms >= 0)
+);
+
 CREATE TABLE IF NOT EXISTS fsrs_states (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL,
     flashcard_id UUID NOT NULL,
     state fsrs_card_state NOT NULL DEFAULT 'NEW',
+    step INTEGER,
     stability DOUBLE PRECISION,
     difficulty DOUBLE PRECISION,
     due_at TIMESTAMPTZ,
@@ -373,6 +392,13 @@ CREATE TABLE IF NOT EXISTS fsrs_states (
     CONSTRAINT ck_fsrs_states_lapses
         CHECK (lapses >= 0)
 );
+
+-- Upgrade databases initialized before quiz mode or quiz resume was added.
+ALTER TABLE review_sessions ADD COLUMN IF NOT EXISTS document_id UUID NOT NULL
+    CONSTRAINT fk_review_sessions_document REFERENCES documents(id) ON DELETE CASCADE;
+ALTER TABLE fsrs_states ADD COLUMN IF NOT EXISTS step INTEGER;
+ALTER TABLE review_logs ADD COLUMN IF NOT EXISTS time_spent_ms INTEGER
+    CONSTRAINT ck_review_logs_time_spent CHECK (time_spent_ms >= 0);
 
 -- ==========================================
 -- 3. INDEXES
@@ -420,6 +446,9 @@ CREATE INDEX IF NOT EXISTS ix_citations_section_id
 CREATE INDEX IF NOT EXISTS ix_review_sessions_user_id
     ON review_sessions(user_id);
 
+CREATE INDEX IF NOT EXISTS ix_review_sessions_document_id
+    ON review_sessions(document_id);
+
 CREATE INDEX IF NOT EXISTS ix_review_logs_session_id
     ON review_logs(session_id);
 
@@ -428,6 +457,9 @@ CREATE INDEX IF NOT EXISTS ix_review_logs_flashcard_id
 
 CREATE INDEX IF NOT EXISTS ix_review_logs_reviewed_at
     ON review_logs(reviewed_at);
+
+CREATE INDEX IF NOT EXISTS ix_review_skips_flashcard_id
+    ON review_skips(flashcard_id);
 
 CREATE INDEX IF NOT EXISTS ix_fsrs_states_user_due_at
     ON fsrs_states(user_id, due_at);

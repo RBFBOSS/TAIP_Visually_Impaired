@@ -7,32 +7,23 @@ const apiClient = axios.create({
   withCredentials: true,
 });
 
-export interface UploadPdfResponse {
-  id: string;
-  student_id: string;
-  title: string;
-  original_filename: string;
-  storage_path: string;
-  size_bytes: number;
-  status: string;
-  download_url?: string | null;
-  uploaded_at: string;
-}
-
 export interface LessonDocumentDetail {
   id: string;
+  title: string;
   filename: string;
   status: string;
-  uploadedAt: string;
-  pageCount?: number | null;
-  preview?: string | null;
+  uploaded_at: string;
+  page_count: number | null;
+  preview: string | null;
 }
 
 export interface DocumentListItem {
   id: string;
+  title: string;
   filename: string;
   status: string;
-  uploadedAt: string;
+  uploaded_at: string;
+  page_count: number | null;
 }
 
 export interface SummaryResponse {
@@ -45,6 +36,81 @@ export interface FlashcardResponse {
   documentId: string;
   question: string;
   answer: string;
+}
+
+export interface QuizSession {
+  id: string;
+  document_id: string;
+  status: "ACTIVE" | "COMPLETED" | "INTERRUPTED";
+  started_at: string;
+  ended_at: string | null;
+}
+
+export type QuizRating = "AGAIN" | "HARD" | "GOOD" | "EASY";
+type QuizIntervals = Record<QuizRating, number>;
+
+export interface QuizCard {
+  flashcard_id: string;
+  question: string;
+  answer: string;
+  state: "NEW" | "LEARNING" | "REVIEW" | "RELEARNING";
+  due_at: string | null;
+  review_in_seconds: QuizIntervals;
+}
+
+export interface QuizActivity {
+  reviewed: number;
+  skipped: number;
+  total: number;
+  rating_counts: Partial<Record<QuizRating, number>>;
+  thinking_time_ms: number;
+  time_spent_ms: number;
+}
+
+export interface QuizNextCard extends QuizActivity {
+  card: QuizCard | null;
+}
+
+export interface OpenQuiz {
+  session: QuizSession;
+  total: number;
+  reviews: {
+    rating: QuizRating;
+    response_latency_ms: number;
+    time_spent_ms: number | null;
+    reviewed_at: string;
+  }[];
+  skips: { time_spent_ms: number; skipped_at: string }[];
+}
+
+export interface QuizProgress {
+  total_cards: number;
+  new_cards: number;
+  learning_cards: number;
+  learned_cards: number;
+  due_cards: number;
+  next_due_at: string | null;
+}
+
+type QuizReview = Pick<QuizCard, "flashcard_id" | "state"> & { due_at: string };
+
+interface QuizReviewRequest {
+  flashcard_id: string;
+  rating: QuizRating;
+  response_latency_ms: number;
+  time_spent_ms: number;
+  expected_interval_seconds: number;
+}
+
+export class QuizConflictError extends Error {}
+
+export class QuizIntervalsChangedError extends Error {
+  readonly intervals: QuizIntervals;
+
+  constructor(message: string, intervals: QuizIntervals) {
+    super(message);
+    this.intervals = intervals;
+  }
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -63,46 +129,21 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function uploadAndPrepareLesson(
-  file: File,
-  title: string
-): Promise<{ documentId: string; title: string; filename: string }> {
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("title", title);
-
-  try {
-    // 1. Upload PDF to Supabase Storage via /pdf_upload/upload
-    const { data: uploaded } = await apiClient.post<UploadPdfResponse>(
-      "/pdf_upload/upload",
-      formData
-    );
-
-    // 2. Extract / process PDF content
-    await apiClient.post(`/documents/${uploaded.id}/process`);
-
-    // 3. Generate summary and flashcards
-    await apiClient.post(`/documents/${uploaded.id}/generate`);
-
-    return {
-      documentId: uploaded.id,
-      title: uploaded.title,
-      filename: uploaded.original_filename,
-    };
-  } catch (error) {
-    throw new Error(
-      getErrorMessage(error, "Failed to upload and generate the lesson."),
-      { cause: error }
-    );
-  }
+function quizActionError(error: unknown, fallback: string): Error {
+  const message = getErrorMessage(error, fallback);
+  return axios.isAxiosError(error) && error.response?.status === 409
+    ? new QuizConflictError(message, { cause: error })
+    : new Error(message, { cause: error });
 }
 
 export async function fetchLessonDocument(
-  documentId: string
+  documentId: string,
+  signal?: AbortSignal,
 ): Promise<LessonDocumentDetail> {
   try {
     const { data } = await apiClient.get<LessonDocumentDetail>(
-      `/documents/${documentId}`
+      `/documents/${documentId}`,
+      { signal }
     );
     return data;
   } catch (error) {
@@ -113,9 +154,9 @@ export async function fetchLessonDocument(
   }
 }
 
-export async function fetchDocuments(): Promise<DocumentListItem[]> {
+export async function fetchDocuments(signal?: AbortSignal): Promise<DocumentListItem[]> {
   try {
-    const { data } = await apiClient.get<DocumentListItem[]>("/documents");
+    const { data } = await apiClient.get<DocumentListItem[]>("/documents", { signal });
     return data;
   } catch (error) {
     throw new Error(getErrorMessage(error, "Failed to load documents."), {
@@ -149,5 +190,78 @@ export async function fetchLessonFlashcards(
     throw new Error(getErrorMessage(error, "Failed to load flashcards."), {
       cause: error,
     });
+  }
+}
+
+export async function fetchQuizProgress(documentId: string, signal: AbortSignal): Promise<QuizProgress> {
+  try {
+    const { data } = await apiClient.get<QuizProgress>(`/quiz/documents/${documentId}/progress`, { signal });
+    return data;
+  } catch (error) {
+    throw new Error(getErrorMessage(error, "Unable to load lesson progress."), { cause: error });
+  }
+}
+
+export async function startQuizSession(documentId: string, signal: AbortSignal): Promise<QuizSession> {
+  try {
+    const { data } = await apiClient.post<QuizSession>("/quiz/sessions", {
+      document_id: documentId,
+    }, { signal });
+    return data;
+  } catch (error) {
+    throw new Error(getErrorMessage(error, "Unable to start the quiz."), { cause: error });
+  }
+}
+
+export async function fetchOpenQuiz(documentId: string, signal: AbortSignal): Promise<OpenQuiz | null> {
+  try {
+    const { data } = await apiClient.get<OpenQuiz | null>(`/quiz/documents/${documentId}/open-session`, { signal });
+    return data;
+  } catch (error) {
+    throw new Error(getErrorMessage(error, "Unable to check for an unfinished quiz."), { cause: error });
+  }
+}
+
+export async function fetchNextQuizCard(sessionId: string, signal: AbortSignal): Promise<QuizNextCard> {
+  try {
+    const { data } = await apiClient.get<QuizNextCard>(`/quiz/sessions/${sessionId}/next-card`, { signal });
+    return data;
+  } catch (error) {
+    throw quizActionError(error, "Unable to load the next card.");
+  }
+}
+
+export async function submitQuizReview(
+  sessionId: string,
+  review: QuizReviewRequest,
+  signal: AbortSignal,
+): Promise<QuizReview> {
+  try {
+    const { data } = await apiClient.post<QuizReview>(`/quiz/sessions/${sessionId}/reviews`, review, { signal });
+    return data;
+  } catch (error) {
+    if (axios.isAxiosError<{ detail?: { message: string; review_in_seconds: QuizIntervals } }>(error)) {
+      const detail = error.response?.data?.detail;
+      if (error.response?.status === 409 && detail?.review_in_seconds) {
+        throw new QuizIntervalsChangedError(detail.message, detail.review_in_seconds);
+      }
+    }
+    throw quizActionError(error, "Unable to save the review.");
+  }
+}
+
+export async function skipQuizCard(
+  sessionId: string,
+  flashcardId: string,
+  timeSpentMs: number,
+  signal: AbortSignal,
+): Promise<void> {
+  try {
+    await apiClient.post(`/quiz/sessions/${sessionId}/skips`, {
+      flashcard_id: flashcardId,
+      time_spent_ms: timeSpentMs,
+    }, { signal });
+  } catch (error) {
+    throw quizActionError(error, "Unable to skip the card.");
   }
 }

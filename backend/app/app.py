@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client
 
 from app.database.base import check_database_connection
+from app.modules.fsrs.routes import router as quiz_router
 from app.modules.pdf_upload.routes import router as pdf_upload_router
 from app.modules.doc_processing.routes import router as doc_processing_router
 from app.modules.materials.routes import router as materials_router
@@ -47,3 +48,4 @@ app.add_middleware(
 app.include_router(pdf_upload_router)
 app.include_router(doc_processing_router)
 app.include_router(materials_router)
+app.include_router(quiz_router)

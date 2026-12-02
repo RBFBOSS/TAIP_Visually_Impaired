@@ -9,6 +9,25 @@
 ## Test Driven Development
 - `python -m pytest tests/unit/test_flashcard.py -v`
 
+## Lesson quizzes
+`GET /quiz/documents/{document_id}/progress` reports the student's lesson counts.
+Each quiz serves one pass through the lesson, with due cards first. Reviews and
+skips are saved, but only reviews change the FSRS schedule. Students can leave
+or end a quiz and resume it later. `GET /quiz/documents/{document_id}/open-session`
+returns the unfinished quiz and its saved activity when at least one card has
+been reviewed or skipped and there are cards left.
+Finishing the last card completes the quiz. Starting over only replaces the
+unfinished quiz for that lesson. Review intervals are calculated without fuzz
+so students can see the interval before grading a card.
+
+Re-run the schema setup below to add quiz resume to an existing database.
+
+## Lesson list
+`GET /documents` lists the signed-in student's lessons newest first (id, title,
+filename, status, uploaded_at, page_count); `?status=` filters by processing
+status. `GET /documents/{document_id}` returns a lesson only when it belongs to
+the student, 404 otherwise.
+
 ## Local PostgreSQL setup
 Generated summaries and flashcards are stored in PostgreSQL.
 
@@ -17,9 +36,10 @@ Generated summaries and flashcards are stored in PostgreSQL.
    psql -d postgres -c "CREATE ROLE taip_flashcards LOGIN PASSWORD 'choose-a-password';"
    createdb -O taip_flashcards taip_flashcards_dev
    ```
-2. Create the tables:
+2. Create the tables (re-run this step after pulling schema changes):
    ```bash
-   PGPASSWORD='choose-a-password' psql -h 127.0.0.1 -U taip_flashcards \
+   PGPASSWORD='choose-a-password' psql --single-transaction -v ON_ERROR_STOP=1 \
+       -h 127.0.0.1 -U taip_flashcards \
        -d taip_flashcards_dev -f app/database/create_database.sql
    ```
 3. Put the connection settings in `backend/.env` (gitignored):
