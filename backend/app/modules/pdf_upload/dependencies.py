@@ -9,24 +9,12 @@ from app.modules.pdf_upload.repositories.document_repository import DocumentRepo
 from app.modules.pdf_upload.upload_service import DocumentUploadService
 from app.modules.materials.materials_repository import StudyMaterialRepository
 
-DEV_DEFAULT_USER_ID = UUID("00000000-0000-0000-0000-000000000001")
+from app.modules.admin.auth import CurrentUser, get_current_user
 
-
-class CurrentUser:
-    def __init__(self, id: UUID = DEV_DEFAULT_USER_ID, role: str = "admin") -> None:
-        self.id = id
-        self.role = role
-
-
-def get_current_user(request: Request) -> CurrentUser:
-    """Temporary no-auth dependency; replace with real session/JWT lookup later."""
-    return CurrentUser()
-
-
-def require_instructor_or_admin() -> CurrentUser:
-    """Temporary no-auth role check; replace once roles exist."""
-    return CurrentUser()
-
+def require_instructor_or_admin(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    if user.role not in ("validator", "admin"):
+        raise HTTPException(403, "Validator or administrator access required")
+    return user
 
 def get_storage_client(request: Request):
     """Retrieve the storage client initialized during app lifespan startup."""

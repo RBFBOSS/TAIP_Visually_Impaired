@@ -14,6 +14,7 @@ export default function CreateAccountPage() {
   const { createAccount, busy } = useAuth()
   const navigate = useNavigate()
 
+  const [role, setRole] = useState<'student' | 'validator'>('student')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -63,7 +64,8 @@ export default function CreateAccountPage() {
       return
     }
 
-    const result = await createAccount(fullName, email, password)
+    const result = await createAccount(fullName, email, password, role)
+
     if (result.status === 'email-taken') {
       setProblems([
         {
@@ -73,6 +75,9 @@ export default function CreateAccountPage() {
       ])
       return
     }
+    if (result.status === 'pending') { navigate('/sign-in?pending=1'); return }
+    if (result.status === 'error') { setProblems([{ fieldId: 'email', message: result.message }]); return }
+
     navigate('/studyroom')
   }
 
@@ -108,6 +113,12 @@ export default function CreateAccountPage() {
           onChange={setEmail}
           error={problems.find((problem) => problem.fieldId === 'email')?.message}
         />
+        <fieldset className="account-role">
+          <legend>Account type</legend>
+          <label><input type="radio" name="role" checked={role === 'student'} onChange={() => setRole('student')} /> Student</label>
+          <label><input type="radio" name="role" checked={role === 'validator'} onChange={() => setRole('validator')} /> Validator (requires approval)</label>
+        </fieldset>
+
         <PasswordField
           id="password"
           label="Create a password"

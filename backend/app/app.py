@@ -9,6 +9,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client
 
+from app.modules.admin.auth import router as auth_router
+from app.modules.admin.routes import router as admin_router
 from app.database.base import check_database_connection
 from app.modules.fsrs.routes import router as quiz_router
 from app.modules.pdf_upload.routes import router as pdf_upload_router
@@ -22,14 +24,17 @@ async def lifespan(app: FastAPI):
     if not check_database_connection():
         raise RuntimeError("Database connection check failed on startup.")
 
-    supabase_client = create_client(
-        os.environ["SUPABASE_URL"],
-        os.environ["SUPABASE_SERVICE_ROLE_KEY"],
-    )
-    app.state.supabase_storage = SupabasePdfStorageRepository(
-        client=supabase_client,
-        bucket_name=os.environ.get("SUPABASE_PDF_BUCKET", "pdf_files"),
-    )
+    if os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
+                supabase_client = create_client(
+                        os.environ["SUPABASE_URL"],
+                        os.environ["SUPABASE_SERVICE_ROLE_KEY"],
+                )
+                app.state.supabase_storage = SupabasePdfStorageRepository(
+                client = supabase_client,
+                bucket_name = os.environ.get("SUPABASE_PDF_BUCKET", "pdf_files"),
+                )
+    else:
+        app.state.supabase_storage = None
     yield
 
 
@@ -49,3 +54,5 @@ app.include_router(pdf_upload_router)
 app.include_router(doc_processing_router)
 app.include_router(materials_router)
 app.include_router(quiz_router)
+app.include_router(auth_router)
+app.include_router(admin_router)

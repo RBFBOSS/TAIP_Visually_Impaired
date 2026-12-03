@@ -50,3 +50,46 @@ Generated summaries and flashcards are stored in PostgreSQL.
    DB_USER=taip_flashcards
    DB_PASSWORD=choose-a-password
    ```
+   
+Authentication and administration
+The application uses PostgreSQL-backed authentication instead of mock authentication.
+Features
+A single pre-created administrator account; administrator registration is disabled.
+Student and validator registration, with validator accounts requiring administrator approval before sign-in.
+Administrator dashboard at `/admin` for approving validators, blocking and unblocking students and validators, and filtering accounts.
+Read-only database explorer covering all 15 application tables; password hashes and session token hashes are hidden.
+Hashed passwords, authenticated sessions, role-based access control, document ownership checks and session revocation when an account is blocked.
+Setup after pulling the changes
+If your local PostgreSQL database is already initialized, run the following commands from `backend/`, with the Python virtual environment activated:
+Apply the database migration:
+```powershell
+   psql -W --single-transaction -v ON_ERROR_STOP=1 -h 127.0.0.1 -U taip_flashcards -d taip_flashcards_dev -f app/database/admin_migration.sql
+   ```
+Enter your PostgreSQL password when prompted. If your database connection settings differ, use the values from `backend/.env`. For a fresh database, follow the existing Local PostgreSQL setup above instead.
+Configure the pre-created administrator account:
+```powershell
+   python -m app.modules.admin.seed_admin
+   ```
+This sets the local administrator credentials to:
+Username	Password
+`admin`	`admin`
+These credentials are for local development only. Running the seed command again resets the administrator password and revokes its existing sessions.
+Run the backend and frontend as usual:
+```powershell
+   # From backend/
+   python main.py
+   ```
+```powershell
+   # From frontend/ in a separate terminal
+   npm run dev
+   ```
+Sign in at http://localhost:5173. Administrators are redirected to `/admin`.
+No database recreation or additional dependencies are required for an existing installation. Previously mocked users must register again, as their accounts were not stored in PostgreSQL. Existing database records are preserved.
+Testing
+Register a student and verify immediate access.
+Register a validator and verify that sign-in is denied until approval.
+Approve, block and unblock accounts in the administrator dashboard.
+Verify that blocked accounts cannot sign in or reuse previously issued session tokens.
+Check that non-administrators cannot access administrator endpoints.
+Inspect the application tables using the database explorer.
+Verify the Authentication and Administration endpoints in Swagger UI.

@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { AuthContext } from './AuthContext'
 import type { AuthContextValue } from './AuthContext'
-import { mockAuthService } from './mockAuthService'
+import { apiAuthService } from './apiAuthService'
 import type { AuthService, Session } from './types'
 
 /* Swap this one line for the real API client when the backend is ready. */
-const authService: AuthService = mockAuthService
+const authService: AuthService = apiAuthService
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(() =>
@@ -39,12 +39,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCallKey(null)
         return result
       },
-      async createAccount(fullName, email, password) {
+      async createAccount(fullName, email, password, role) {
         setCallKey(key)
         const result = await authService.createAccount(
           fullName,
           email,
           password,
+          role,
         )
         if (result.status === 'success') {
           setSession(result.session)
@@ -55,8 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async signOut() {
         setCallKey(key)
-        await authService.signOut()
-        setSession(null)
+        try { await authService.signOut() } finally { setSession(null); setCallKey(null) }
       },
     }),
     [session, busy, key],

@@ -1,3 +1,4 @@
+import { API_BASE, authHeaders } from '../auth/apiAuthService'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import TextField from './TextField'
 
@@ -11,14 +12,14 @@ interface Citation {
 }
 
 interface Summary {
-  documentId: string
+  document_id: string
   summary: string
   summary_citation: Citation
 }
 
 interface Flashcard {
   id: string
-  documentId: string
+  document_id: string
   question: string
   answer: string
   citations: Citation[]
@@ -87,8 +88,8 @@ export default function StudyMaterialViewer() {
     setStatusAnnouncement('Loading study material. Please wait.')
 
     const [summaryResponse, flashcardsResponse] = await Promise.all([
-      fetch(`/documents/summary/${encodeURIComponent(trimmedId)}`).catch(() => null),
-      fetch(`/documents/flashcards/${encodeURIComponent(trimmedId)}`).catch(() => null),
+      fetch(`${API_BASE}/materials/summary/${encodeURIComponent(trimmedId)}`, { headers: authHeaders() }).catch(() => null),
++     fetch(`${API_BASE}/materials/flashcards/${encodeURIComponent(trimmedId)}`, { headers: authHeaders() }).catch(() => null),
     ])
 
     let nextSummary: Summary | null = null

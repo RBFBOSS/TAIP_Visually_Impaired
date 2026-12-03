@@ -21,7 +21,7 @@ function describeLesson(lesson: DocumentListItem): string {
 }
 
 export default function StudyRoomPage() {
-  const { session, busy } = useAuth()
+  const { session, busy, signOut } = useAuth()
   const navigate = useNavigate()
 
   usePageTitle('Study Room – EVIS')
@@ -82,6 +82,7 @@ export default function StudyRoomPage() {
       <h1 id="studyroom-heading" tabIndex={-1}>
         Study Room
       </h1>
+      <button className="button" onClick={async () => { try { await signOut() } finally { navigate('/sign-in?signed-out=1') } }}>Sign out</button>
       <p className="hint">
         Upload a PDF file to create a new lesson, or open one of your existing
         lessons below.

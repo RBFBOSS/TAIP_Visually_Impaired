@@ -1,4 +1,5 @@
- import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { authHeaders } from '../auth/apiAuthService'
+  import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import SuccessBanner from '../components/SuccessBanner'
@@ -153,6 +154,7 @@ export default function DocumentsPage() {
       const response = await fetch(`${apiBaseUrl}/pdf_upload/upload`, {
         method: 'POST',
         credentials: 'include',
+        headers: authHeaders(),
         body: formData,
       })
 

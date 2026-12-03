@@ -20,16 +20,28 @@ Open the address Vite prints, `http://localhost:5173` by default.
 | `npm run lint` | ESLint |
 | `npm run preview` | Serve the built app |
 
-## Test account
+## Authentication
 
-Sign-in runs against a mock in the browser. No backend is involved, so nothing you do here touches the database.
+Authentication is now handled by the FastAPI backend
+and PostgreSQL instead of the browser-based mock.
+
+Students and validators can register through the
+Create an account page. Validators require administrator
+approval before signing in.
+
+### Administrator account
 
 | Field | Value |
 |---|---|
-| Email | `student@example.com` |
-| Password | `test` |
+| Username | `admin` |
+| Password | `admin` |
 
-Accounts you create on the Create an account page work for the rest of that page session, and disappear when you reload.
+These credentials are for local development only.
+
+Administrators are redirected to `/admin` after signing in.
+
+For database migration and administrator setup instructions,
+see [Backend README](../backend/README.md).
 
 ## Routes
 
@@ -41,6 +53,7 @@ Accounts you create on the Create an account page work for the rest of that page
 | `/account-created` | Registration success |
 | `/documents` | Your documents: PDF upload, the read-only study material viewer, and Sign out |
 | anything else | Page not found |
+| `/admin` | Administrator dashboard and database explorer |
 
 There is no reset-password page yet, so the sign-in page has no "Forgot your password?" link. A link that goes nowhere costs a blind student more than no link at all.
 

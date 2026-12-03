@@ -45,7 +45,10 @@ export default function SignInPage() {
     const found: Problem[] = []
     if (isBlank(email)) {
       found.push({ fieldId: 'email', message: 'Enter your email address' })
-    } else if (!isValidEmail(email)) {
+    } else if (
+  email.trim().toLowerCase() !== 'admin' &&
+  !isValidEmail(email)
+) {
       found.push({
         fieldId: 'email',
         message:
@@ -73,12 +76,20 @@ export default function SignInPage() {
       ])
       return
     }
-    navigate('/documents?signed-in=1')
+    if (result.status === 'error') {
+      setProblems([{ fieldId: 'email', message: result.message }])
+      return
+    }
++    navigate(result.session.role === 'admin' ? '/admin' : '/documents?signed-in=1')
   }
 
   return (
     <>
       <ErrorSummary problems={problems} />
+      {new URLSearchParams(search).get('pending') === '1' && (
+        <SuccessBanner heading="Account created"><p>Your validator account is awaiting administrator approval.</p></SuccessBanner>
+      )}
+
       {signedOut ? (
         <SuccessBanner heading="Success">
           <p>You have signed out.</p>

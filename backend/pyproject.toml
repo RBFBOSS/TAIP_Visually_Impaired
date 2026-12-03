@@ -11,9 +11,11 @@ dependencies = [
     "groq>=1.7.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.2",
+    "pypdf>=7.2.0",
     "python-dotenv>=1.2.4",
     "python-multipart>=0.0.33",
     "sqlalchemy>=2.1.9",
+    "supabase>=2.34.1",
     "uvicorn[standard]>=0.54.0",
 ]
 

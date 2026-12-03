@@ -15,7 +15,7 @@ from app.models.enums import ProcessingStatus
 from app.modules.doc_processing.helpers.exceptions import PdfExtractionError
 from app.modules.pdf_upload.dependencies import CurrentUser, get_current_user
 
-router = APIRouter(prefix="/documents", tags=["AI Generation"])
+router = APIRouter(prefix="/documents", tags=["AI Generation"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("", response_model=List[DocumentResponse])
@@ -31,9 +31,12 @@ def list_documents(
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(
     document_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: DocumentService = Depends(get_document_service),
 ):
     try:
+        if current_user.role != "admin":
+            service.load_student_document(current_user.id, document_id)
         service.deleteDocument(document_id)
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -56,9 +59,12 @@ def get_document(
 @router.post("/{document_id}/process", response_model=DocumentDetailResponse)
 def process_document(
     document_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: DocumentService = Depends(get_document_service),
 ):
     try:
+        if current_user.role != "admin":
+            service.load_student_document(current_user.id, document_id)
         return DocumentDetailResponse.from_domain(service.processDocument(document_id))
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -72,11 +78,14 @@ def process_document(
 @router.post("/{document_id}/generate", response_model=StudyMaterialResponse)
 def generate_study_material(
     document_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     fromPage: int = Query(default=1, ge=1),
     toPage: Optional[int] = Query(default=None, ge=1),
     service: DocumentService = Depends(get_document_service),
 ):
     try:
+        if current_user.role != "admin":
+            service.load_student_document(current_user.id, document_id)
         document = service.generateStudyMaterial(document_id, fromPage, toPage)
         return StudyMaterialResponse.from_domain(document)
     except DocumentNotFoundError as exc:

@@ -1,4 +1,9 @@
+export type Role = 'student' | 'validator' | 'admin'
+
 export type Session = {
+  id: string
+  role: Role
+  token: string
   fullName: string
   email: string
 }
@@ -13,10 +18,13 @@ export type SessionPersistence = 'device' | 'tab'
 export type SignInResult =
   | { status: 'success'; session: Session }
   | { status: 'invalid-credentials' }
+  | { status: 'error'; message: string }
 
 export type CreateAccountResult =
   | { status: 'success'; session: Session }
   | { status: 'email-taken' }
+  | { status: 'pending' }
+  | { status: 'error'; message: string }
 
 /* The only interface the app talks to. Replacing the mock with the FastAPI
    backend means writing another implementation of this and changing one line
@@ -33,6 +41,7 @@ export type AuthService = {
     fullName: string,
     email: string,
     password: string,
+    role: 'student' | 'validator',
   ): Promise<CreateAccountResult>
   signOut(): Promise<void>
 }

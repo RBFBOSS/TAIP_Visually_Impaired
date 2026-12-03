@@ -9,6 +9,7 @@ import StudyRoomPage from './pages/StudyRoomPage'
 import LessonPage from './pages/LessonPage'
 import QuizPage from './pages/QuizPage'
 import NotFoundPage from './pages/NotFoundPage'
+import AdminPage from './pages/AdminPage'
 import SignInPage from './pages/SignInPage'
 
 /* Both guards stand down while an auth call is in flight, so they cannot
@@ -16,7 +17,7 @@ import SignInPage from './pages/SignInPage'
 function RequireSignedOut({ children }: { children: ReactNode }) {
   const { session, busy } = useAuth()
   if (session !== null && !busy) {
-    return <Navigate to="/documents" replace />
+    return <Navigate to={session.role === 'admin' ? '/admin' : '/documents'} replace />
   }
   return <>{children}</>
 }
@@ -29,9 +30,17 @@ function RequireSignedIn({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+function RequireAdmin({ children }: { children: ReactNode }) {
+    const { session } = useAuth()
+    if (!session) return <Navigate to="/sign-in" replace />
+    if (session.role !== 'admin') return <Navigate to="/studyroom" replace />
+    return <>{children}</>
+}
+
+
 function Home() {
   const { session } = useAuth()
-  return <Navigate to={session === null ? '/sign-in' : '/studyroom'} replace />
+  return <Navigate to={session === null ? '/sign-in' : session.role === 'admin' ? '/admin' : '/studyroom'} replace />
 }
 
 function App() {
@@ -39,6 +48,7 @@ function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
         <Route
           path="/sign-in"
           element={
@@ -73,13 +83,13 @@ function App() {
         />
         <Route 
           path="/studyroom" 
-          element={<StudyRoomPage />} 
+          element={<RequireSignedIn><StudyRoomPage /></RequireSignedIn>}
         />
         <Route 
           path="/studyroom/:documentId" 
-          element={<LessonPage />} 
+          element={<RequireSignedIn><LessonPage /></RequireSignedIn>}
         />
-        <Route path="/studyroom/:documentId/quiz" element={<QuizPage />} />
+        <Route path="/studyroom/:documentId/quiz" element={<RequireSignedIn><QuizPage /></RequireSignedIn>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Layout>

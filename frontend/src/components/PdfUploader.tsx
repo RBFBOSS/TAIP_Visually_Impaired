@@ -1,3 +1,4 @@
+import { authHeaders } from '../auth/apiAuthService'
 import {
   useId,
   useRef,
@@ -150,6 +151,7 @@ export default function PdfUploader({
       const response = await fetch(`${apiBaseUrl}/pdf_upload/upload`, {
         method: 'POST',
         credentials: 'include',
+        headers: authHeaders(),
         body: formData,
       })
 

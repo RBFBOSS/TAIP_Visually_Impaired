@@ -16,6 +16,7 @@ export type AuthContextValue = {
     fullName: string,
     email: string,
     password: string,
+    role: 'student' | 'validator',
   ): Promise<CreateAccountResult>
   signOut(): Promise<void>
 }

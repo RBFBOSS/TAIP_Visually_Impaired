@@ -1,10 +1,17 @@
 import axios from "axios";
+import { authHeaders } from "../auth/apiAuthService";
 
 const apiClient = axios.create({
   baseURL:
     import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ??
     "http://localhost:8000",
   withCredentials: true,
+});
+
+apiClient.interceptors.request.use(config => {
+const token = authHeaders().Authorization;
+if (token) config.headers.set("Authorization", token);
+return config;
 });
 
 export interface LessonDocumentDetail {
