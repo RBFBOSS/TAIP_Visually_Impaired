@@ -148,7 +148,7 @@ export default function PdfUploader({
         import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ??
         'http://localhost:8000'
 
-      const response = await fetch(`${apiBaseUrl}/pdf_upload/upload`, {
+      const response = await fetch(`${apiBaseUrl}/documents/upload`, {
         method: 'POST',
         credentials: 'include',
         headers: authHeaders(),

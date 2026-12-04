@@ -55,6 +55,7 @@ DO $$
 BEGIN
     CREATE TYPE processing_status AS ENUM (
         'UPLOADED',
+        'QUEUED',
         'PROCESSING',
         'COMPLETED',
         'FAILED'
@@ -108,6 +109,9 @@ $$;
 
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email VARCHAR(254),
+    full_name VARCHAR(200),
+    password_hash TEXT,
     role user_role NOT NULL DEFAULT 'student',
     status account_status NOT NULL DEFAULT 'ACTIVE',
     verified_by UUID,
@@ -118,6 +122,12 @@ CREATE TABLE IF NOT EXISTS users (
         FOREIGN KEY (verified_by)
         REFERENCES users(id)
         ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    token_hash CHAR(64) PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS student_validators (
@@ -259,6 +269,11 @@ CREATE TABLE IF NOT EXISTS flashcards (
         REFERENCES decks(id)
         ON DELETE CASCADE,
 
+    CONSTRAINT fk_flashcards_document
+        FOREIGN KEY (document_id)
+        REFERENCES documents(id)
+        ON DELETE CASCADE,
+
     CONSTRAINT fk_flashcards_validated_by
         FOREIGN KEY (validated_by)
         REFERENCES users(id)
@@ -294,6 +309,11 @@ CREATE TABLE IF NOT EXISTS document_processing_summaries (
     citation_source_excerpt TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
+    CONSTRAINT fk_document_processing_summaries_document
+        FOREIGN KEY (document_id)
+        REFERENCES documents(id)
+        ON DELETE CASCADE,
+
     CONSTRAINT ck_document_processing_summaries_citation_page_number
         CHECK (citation_page_number > 0)
 );
@@ -326,7 +346,7 @@ CREATE TABLE IF NOT EXISTS review_logs (
     flashcard_id UUID NOT NULL,
     rating recall_rating NOT NULL,
     response_latency_ms INTEGER NOT NULL,
-    time_spent_ms INTEGER CONSTRAINT ck_review_logs_time_spent CHECK (time_spent_ms >= 0),
+    time_spent_ms INTEGER,
     reviewed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_review_logs_session
@@ -340,18 +360,34 @@ CREATE TABLE IF NOT EXISTS review_logs (
         ON DELETE RESTRICT,
 
     CONSTRAINT ck_review_logs_response_latency
-        CHECK (response_latency_ms >= 0)
+        CHECK (response_latency_ms >= 0),
+
+    CONSTRAINT ck_review_logs_time_spent
+        CHECK (time_spent_ms IS NULL OR time_spent_ms >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS review_skips (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    session_id UUID NOT NULL REFERENCES review_sessions(id) ON DELETE CASCADE,
-    flashcard_id UUID NOT NULL REFERENCES flashcards(id) ON DELETE CASCADE,
+    session_id UUID NOT NULL,
+    flashcard_id UUID NOT NULL,
     time_spent_ms INTEGER NOT NULL,
     skipped_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT uq_review_skips_session_flashcard UNIQUE (session_id, flashcard_id),
-    CONSTRAINT ck_review_skips_time_spent CHECK (time_spent_ms >= 0)
+    CONSTRAINT fk_review_skips_session
+        FOREIGN KEY (session_id)
+        REFERENCES review_sessions(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_review_skips_flashcard
+        FOREIGN KEY (flashcard_id)
+        REFERENCES flashcards(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT uq_review_skips_session_flashcard
+        UNIQUE (session_id, flashcard_id),
+
+    CONSTRAINT ck_review_skips_time_spent
+        CHECK (time_spent_ms >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS fsrs_states (
@@ -393,19 +429,21 @@ CREATE TABLE IF NOT EXISTS fsrs_states (
         CHECK (lapses >= 0)
 );
 
--- Upgrade databases initialized before quiz mode or quiz resume was added.
-ALTER TABLE review_sessions ADD COLUMN IF NOT EXISTS document_id UUID NOT NULL
-    CONSTRAINT fk_review_sessions_document REFERENCES documents(id) ON DELETE CASCADE;
-ALTER TABLE fsrs_states ADD COLUMN IF NOT EXISTS step INTEGER;
-ALTER TABLE review_logs ADD COLUMN IF NOT EXISTS time_spent_ms INTEGER
-    CONSTRAINT ck_review_logs_time_spent CHECK (time_spent_ms >= 0);
-
 -- ==========================================
 -- 3. INDEXES
 -- ==========================================
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email
+    ON users(lower(email));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_single_admin
+    ON users(role) WHERE role = 'admin';
+
 CREATE INDEX IF NOT EXISTS ix_users_role_status
     ON users(role, status);
+
+CREATE INDEX IF NOT EXISTS ix_auth_sessions_user
+    ON auth_sessions(user_id);
 
 CREATE INDEX IF NOT EXISTS ix_student_validators_student_id
     ON student_validators(student_id);
@@ -467,18 +505,9 @@ CREATE INDEX IF NOT EXISTS ix_fsrs_states_user_due_at
 CREATE INDEX IF NOT EXISTS ix_fsrs_states_flashcard_id
     ON fsrs_states(flashcard_id);
 
--- Account authentication and administration (safe to re-run).
-ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR(200);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON users(lower(email));
-CREATE UNIQUE INDEX IF NOT EXISTS uq_single_admin ON users(role) WHERE role = 'admin';
-CREATE TABLE IF NOT EXISTS auth_sessions (
-    token_hash CHAR(64) PRIMARY KEY,
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    expires_at TIMESTAMPTZ NOT NULL
-);
-CREATE INDEX IF NOT EXISTS ix_auth_sessions_user ON auth_sessions(user_id);
+-- ==========================================
+-- 4. SEED DATA
+-- ==========================================
 
 -- Reserve the single administrator account; seed_admin sets its password locally.
 INSERT INTO users (email, full_name, role, status)

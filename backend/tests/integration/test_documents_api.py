@@ -13,7 +13,7 @@ from app.database.connection import engine
 from app.database.session import get_db
 from app.models import Document
 from app.models.enums import ProcessingStatus
-from app.modules.pdf_upload.dependencies import CurrentUser, get_current_user
+from app.modules.documents.dependencies import CurrentUser, get_current_user
 
 
 @dataclass

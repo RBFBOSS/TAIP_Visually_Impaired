@@ -16,7 +16,7 @@ from app.models import Document, Flashcard, FsrsState, ReviewLog, ReviewSession,
 from app.models.enums import ApprovalStatus, FsrsCardState, ProcessingStatus, RecallRating, SessionStatus
 from app.modules.fsrs import quiz_service
 from app.modules.fsrs.quiz_service import apply_review
-from app.modules.pdf_upload.dependencies import CurrentUser, get_current_user
+from app.modules.documents.dependencies import CurrentUser, get_current_user
 
 
 @dataclass

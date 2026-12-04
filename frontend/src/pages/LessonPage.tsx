@@ -11,6 +11,9 @@ import { useRouteFocus } from "../hooks/useRouteFocus";
 
 type ViewMode = "menu" | "summary" | "flashcards";
 
+const POLL_INTERVAL_MS = 1500;
+const MAX_POLL_ATTEMPTS = 40;
+
 function parseViewMode(raw: string | null): ViewMode {
   if (raw === "summary" || raw === "flashcards") {
     return raw;
@@ -20,6 +23,27 @@ function parseViewMode(raw: string | null): ViewMode {
 
 function stripPdfExtension(filename: string): string {
   return filename.replace(/\.pdf$/i, "");
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export default function LessonPage() {
@@ -33,6 +57,7 @@ export default function LessonPage() {
   const [summaryText, setSummaryText] = useState<string | null>(null);
   const [flashcards, setFlashcards] = useState<FlashcardResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [statusMessage, setStatusMessage] = useState<string>("Loading lesson…");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const heading = errorMsg ? "Unable to display lesson" : title || "Lesson";
 
@@ -40,11 +65,12 @@ export default function LessonPage() {
   useRouteFocus("lesson-heading");
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
 
     async function loadLessonData() {
       if (!documentId) {
-        if (!cancelled) {
+        if (!signal.aborted) {
           setTitle("");
           setFilename("");
           setSummaryText(null);
@@ -55,47 +81,92 @@ export default function LessonPage() {
         return;
       }
 
-      if (!cancelled) {
+      if (!signal.aborted) {
         setLoading(true);
+        setStatusMessage("Loading lesson…");
         setErrorMsg(null);
       }
 
       try {
-        const doc = await fetchLessonDocument(documentId);
-
-        const [summaryResult, flashcardsResult] = await Promise.allSettled([
-          fetchLessonSummary(documentId),
-          fetchLessonFlashcards(documentId),
-        ]);
-
-        if (cancelled) {
+        let doc = await fetchLessonDocument(documentId, signal);
+        if (signal.aborted) {
           return;
         }
 
+        const resolvedTitle = stripPdfExtension(doc.filename) || doc.filename;
         setFilename(doc.filename);
-        setTitle(stripPdfExtension(doc.filename) || doc.filename);
+        setTitle(resolvedTitle);
+
+        let attempts = 0;
+        while (
+          doc.status !== "COMPLETED" &&
+          doc.status !== "FAILED" &&
+          attempts < MAX_POLL_ATTEMPTS
+        ) {
+          setStatusMessage(
+            "Generating summary and flashcards. Please wait…",
+          );
+          await sleep(POLL_INTERVAL_MS, signal);
+          if (signal.aborted) {
+            return;
+          }
+          attempts += 1;
+          doc = await fetchLessonDocument(documentId, signal);
+          if (signal.aborted) {
+            return;
+          }
+        }
+
+        if (doc.status === "FAILED") {
+          setErrorMsg(
+            doc.error_message ||
+              "Processing failed for this document. Please try uploading it again.",
+          );
+          setLoading(false);
+          return;
+        }
+
+        if (doc.status !== "COMPLETED") {
+          setErrorMsg(
+            "Study material generation is taking longer than expected. Please try again.",
+          );
+          setLoading(false);
+          return;
+        }
+
+        setStatusMessage("Loading summary and flashcards…");
+
+        const [summaryResult, flashcardsResult] = await Promise.allSettled([
+          fetchLessonSummary(documentId, signal),
+          fetchLessonFlashcards(documentId, signal),
+        ]);
+
+        if (signal.aborted) {
+          return;
+        }
 
         setSummaryText(
-          summaryResult.status === "fulfilled" ? summaryResult.value : null
+          summaryResult.status === "fulfilled" ? summaryResult.value : null,
         );
         setFlashcards(
-          flashcardsResult.status === "fulfilled" ? flashcardsResult.value : []
+          flashcardsResult.status === "fulfilled" ? flashcardsResult.value : [],
         );
         setLoading(false);
       } catch (err) {
-        if (!cancelled) {
-          setErrorMsg(
-            err instanceof Error ? err.message : "Failed to load the lesson."
-          );
-          setLoading(false);
+        if (signal.aborted) {
+          return;
         }
+        setErrorMsg(
+          err instanceof Error ? err.message : "Failed to load the lesson.",
+        );
+        setLoading(false);
       }
     }
 
     void loadLessonData();
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [documentId]);
 
@@ -115,8 +186,10 @@ export default function LessonPage() {
         <Link to="/studyroom">Back to Study Room</Link>
       </p>
 
-      <h1 id="lesson-heading" tabIndex={-1}>{heading}</h1>
-      {loading && <p role="status">Loading lesson…</p>}
+      <h1 id="lesson-heading" tabIndex={-1}>
+        {heading}
+      </h1>
+      {loading && <p role="status">{statusMessage}</p>}
       {errorMsg && (
         <div className="error-summary" role="alert">
           <p className="error-message">{errorMsg}</p>
@@ -186,6 +259,7 @@ export default function LessonPage() {
           )}
         </section>
       )}
+
       {ready && mode === "flashcards" && (
         <section className="document-section" aria-label="Lesson flashcards">
           <h2>Flashcards</h2>
@@ -204,14 +278,13 @@ export default function LessonPage() {
               {flashcards
                 .map(
                   (card, idx) =>
-                    `Card ${idx + 1}\nQuestion: ${card.question}\nAnswer: ${card.answer}`
+                    `Card ${idx + 1}\nQuestion: ${card.question}\nAnswer: ${card.answer}`,
                 )
                 .join("\n\n---\n\n")}
             </pre>
           )}
         </section>
       )}
-
     </main>
   );
 }

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.modules.pdf_upload.dependencies import CurrentUser, get_current_user
+from app.modules.documents.dependencies import CurrentUser, get_current_user
 
 from .quiz_service import QuizConflictError, QuizIntervalsChangedError, QuizNotFoundError, QuizService
 from .schemas import (

@@ -28,6 +28,7 @@ class ApprovalStatus(StrEnum):
 
 class ProcessingStatus(StrEnum):
     UPLOADED = "UPLOADED"
+    QUEUED = "QUEUED"
     PROCESSING = "PROCESSING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"

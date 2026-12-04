@@ -1,16 +1,26 @@
 from typing import List, Optional, Tuple
 from uuid import UUID
 
+from redis.asyncio import Redis
+
+from app.core.aspects.cache import cached, invalidate
+from app.core.config import settings
 from app.modules.materials.materials_repository import StudyMaterialRepository
 
 
 class MaterialsService:
     """Domain/application service managing persisted summaries and flashcards."""
 
-    def __init__(self, repository: StudyMaterialRepository) -> None:
+    def __init__(
+        self,
+        repository: StudyMaterialRepository,
+        redis: Redis | None = None,
+    ) -> None:
         self.repository = repository
+        self.redis = redis
 
-    def save_study_material(
+    @invalidate("materials:doc:{document_id}:*", redis_attr="redis")
+    async def save_study_material(
         self,
         document_id: UUID,
         summary: str,
@@ -24,14 +34,33 @@ class MaterialsService:
             flashcards,
         )
 
-    def delete_for_document(self, document_id: UUID) -> None:
+    @invalidate("materials:doc:{document_id}:*", redis_attr="redis")
+    async def delete_for_document(self, document_id: UUID) -> None:
         self.repository.delete_for_document(document_id)
 
-    def load_summary(self, document_id: UUID) -> Optional[Tuple[str, object]]:
+    @cached(
+        prefix="materials",
+        ttl=settings.CACHE_MATERIALS_TTL,
+        key_builder=lambda self, document_id: f"doc:{document_id}:summary",
+        redis_attr="redis",
+    )
+    async def load_summary(self, document_id: UUID) -> Optional[Tuple[str, object]]:
         return self.repository.find_summary(document_id)
 
-    def load_flashcards(self, document_id: UUID) -> List:
+    @cached(
+        prefix="materials",
+        ttl=settings.CACHE_MATERIALS_TTL,
+        key_builder=lambda self, document_id: f"doc:{document_id}:flashcards",
+        redis_attr="redis",
+    )
+    async def load_flashcards(self, document_id: UUID) -> List:
         return self.repository.find_flashcards(document_id)
 
-    def load_flashcard(self, flashcard_id: UUID):
+    @cached(
+        prefix="materials",
+        ttl=settings.CACHE_MATERIALS_TTL,
+        key_builder=lambda self, flashcard_id: f"flashcard:{flashcard_id}",
+        redis_attr="redis",
+    )
+    async def load_flashcard(self, flashcard_id: UUID):
         return self.repository.find_flashcard_by_id(flashcard_id)

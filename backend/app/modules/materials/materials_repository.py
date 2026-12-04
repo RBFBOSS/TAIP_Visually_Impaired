@@ -1,5 +1,5 @@
 from typing import List, Optional, Tuple
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
@@ -73,14 +73,12 @@ class StudyMaterialRepository:
         summary: str,
         summary_citation: Citation,
     ) -> None:
-        # Update-or-insert: the row keeps its primary key, so re-generating a
-        # document must not try to insert a second row for the same id.
         summary_orm = self.db.get(SummaryORM, document_id)
         if summary_orm is None:
             summary_orm = SummaryORM(document_id=document_id)
             self.db.add(summary_orm)
         summary_orm.content = summary
-        summary_orm.citation_id = summary_citation.id
+        summary_orm.citation_id = summary_citation.id or uuid4()
         summary_orm.citation_page_number = summary_citation.page_number
         summary_orm.citation_source_excerpt = summary_citation.source_excerpt
 

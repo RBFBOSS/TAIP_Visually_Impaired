@@ -4,7 +4,7 @@ load_dotenv()
 
 from sqlalchemy import text
 from app.database.session import SessionLocal
-from app.database.config import settings
+from app.core.config import settings
 from .auth import hash_password
 
 

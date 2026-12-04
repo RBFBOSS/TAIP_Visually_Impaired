@@ -1,22 +1,24 @@
 from contextlib import asynccontextmanager
+import logging
 import os
-
-from dotenv import load_dotenv
-
-load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client
 
+from app.core.config import settings
+from app.core.jobs import ArqJobQueue
+from app.core.redis import create_arq_pool, create_redis_client
+from app.core.storage.supabase_storage import SupabasePdfStorageRepository
+from app.database.base import check_database_connection
 from app.modules.admin.auth import router as auth_router
 from app.modules.admin.routes import router as admin_router
-from app.database.base import check_database_connection
+from app.modules.documents.routes import router as documents_router
 from app.modules.fsrs.routes import router as quiz_router
-from app.modules.pdf_upload.routes import router as pdf_upload_router
-from app.modules.doc_processing.routes import router as doc_processing_router
+from app.modules.generation.routes import router as generation_router
 from app.modules.materials.routes import router as materials_router
-from app.modules.pdf_upload.repositories.supabase_storage import SupabasePdfStorageRepository
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -24,35 +26,65 @@ async def lifespan(app: FastAPI):
     if not check_database_connection():
         raise RuntimeError("Database connection check failed on startup.")
 
-    if os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
-                supabase_client = create_client(
-                        os.environ["SUPABASE_URL"],
-                        os.environ["SUPABASE_SERVICE_ROLE_KEY"],
-                )
-                app.state.supabase_storage = SupabasePdfStorageRepository(
-                client = supabase_client,
-                bucket_name = os.environ.get("SUPABASE_PDF_BUCKET", "pdf_files"),
-                )
+    supabase_key = (
+        os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        or settings.SUPABASE_KEY.get_secret_value()
+    )
+    if settings.SUPABASE_URL and supabase_key:
+        supabase_client = create_client(settings.SUPABASE_URL, supabase_key)
+        bucket_name = (
+            os.getenv("SUPABASE_PDF_BUCKET")
+            or settings.SUPABASE_BUCKET
+        )
+        app.state.supabase_storage = SupabasePdfStorageRepository(
+            client=supabase_client,
+            bucket_name=bucket_name,
+        )
     else:
         app.state.supabase_storage = None
-    yield
+
+    redis_client = create_redis_client(settings.REDIS_URL)
+    arq_pool = None
+    try:
+        await redis_client.ping()
+        app.state.redis = redis_client
+        arq_pool = await create_arq_pool(settings.REDIS_URL)
+        app.state.arq_pool = arq_pool
+        app.state.job_queue = ArqJobQueue(arq_pool)
+    except Exception as exc:
+        logger.warning("Redis/ARQ initialization failed on startup: %s", exc)
+        app.state.redis = None
+        app.state.arq_pool = None
+        app.state.job_queue = None
+
+    try:
+        yield
+    finally:
+        if arq_pool is not None:
+            await arq_pool.aclose()
+        await redis_client.aclose()
 
 
-app = FastAPI(lifespan=lifespan)
+def create_app() -> FastAPI:
+    application = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173"),
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173"),
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
-app.include_router(pdf_upload_router)
-app.include_router(doc_processing_router)
-app.include_router(materials_router)
-app.include_router(quiz_router)
-app.include_router(auth_router)
-app.include_router(admin_router)
+    application.include_router(documents_router)
+    application.include_router(generation_router)
+    application.include_router(materials_router)
+    application.include_router(quiz_router)
+    application.include_router(auth_router)
+    application.include_router(admin_router)
+    return application
+
+
+app = create_app()

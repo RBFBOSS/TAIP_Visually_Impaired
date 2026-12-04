@@ -3,7 +3,6 @@ import { authHeaders } from '../auth/apiAuthService'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import SuccessBanner from '../components/SuccessBanner'
-import StudyMaterialViewer from '../components/StudyMaterialViewer'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useRouteFocus } from '../hooks/useRouteFocus'
 
@@ -151,7 +150,7 @@ export default function DocumentsPage() {
       const apiBaseUrl =
         import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ?? 'http://localhost:8000'
 
-      const response = await fetch(`${apiBaseUrl}/pdf_upload/upload`, {
+      const response = await fetch(`${apiBaseUrl}/documents/upload`, {
         method: 'POST',
         credentials: 'include',
         headers: authHeaders(),
@@ -181,6 +180,9 @@ export default function DocumentsPage() {
       }
 
       setDocuments((prev) => [newDoc, ...prev])
+      navigate(`/studyroom/${newDoc.id}`, {
+        state: { lessonTitle: newDoc.title },
+      })
       const successText = `${newDoc.originalFilename} has been uploaded.`
       setUploadSuccessMessage(successText)
       setStatusAnnouncement(successText)
@@ -346,8 +348,6 @@ export default function DocumentsPage() {
           </ul>
         )}
       </section>
-
-      <StudyMaterialViewer />
 
       <button
         type="button"
