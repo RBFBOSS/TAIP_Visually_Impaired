@@ -21,16 +21,44 @@ class DocumentService:
         repository: DocumentRepository,
         study_material_repository: StudyMaterialRepository,
         pdf_reader: Callable[[str, bytes], List[str]] = read_pdf,
+        storage_client: Optional[object] = None,
     ) -> None:
         self.repository = repository
         self.study_material_repository = study_material_repository
         self.pdf_reader = pdf_reader
+        self.storage_client = storage_client
 
     def load_document(self, document_id: UUID) -> Document:
         document = self.repository.find_by_id(document_id)
         if document is None:
             raise DocumentNotFoundError(f"Document with ID {document_id} was not found.")
         return document
+
+    async def get_file_url(
+        self,
+        student_id: UUID,
+        document_id: UUID,
+        expires_in: int = 3600,
+    ) -> Optional[str]:
+        """Returns a signed URL for the student's uploaded file in storage, if configured."""
+        document = self.load_student_document(student_id, document_id)
+        storage_path = getattr(document, "storage_path", "")
+        if not storage_path or self.storage_client is None:
+            return None
+
+        if hasattr(self.storage_client, "create_signed_download_url"):
+            return await self.storage_client.create_signed_download_url(
+                storage_path=storage_path,
+                expires_in_seconds=expires_in,
+            )
+
+        raw_client = getattr(self.storage_client, "_client", self.storage_client)
+        signed = raw_client.storage.from_("course-materials").create_signed_url(
+            storage_path, expires_in
+        )
+        if isinstance(signed, dict):
+            return signed.get("signedURL") or signed.get("signed_url")
+        return getattr(signed, "signed_url", None) or getattr(signed, "signedURL", None)
 
     def list_documents(
         self, status: Optional[ProcessingStatus] = None
@@ -56,6 +84,10 @@ class DocumentService:
         if document.student_id != student_id:
             raise DocumentNotFoundError(f"Document with ID {document_id} was not found.")
         return document
+
+    def get_document_content(self, student_id: UUID, document_id: UUID) -> Document:
+        """Returns the authorized document including its stored content/reference."""
+        return self.load_student_document(student_id, document_id)
 
     def delete_document(self, document_id: UUID) -> None:
         """Deletes a document and its associated study materials."""

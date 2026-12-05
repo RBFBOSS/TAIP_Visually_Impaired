@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../auth/useAuth'
-import ErrorSummary from '../components/ErrorSummary'
-import PasswordField from '../components/PasswordField'
-import TextField from '../components/TextField'
-import { usePageTitle } from '../hooks/usePageTitle'
-import { useRouteFocus } from '../hooks/useRouteFocus'
-import { MIN_PASSWORD_LENGTH, isBlank, isValidEmail, meetsMinimumLength } from '../validation'
-import type { Problem } from '../validation'
+import { useAuth } from '../../auth/useAuth'
+import ErrorSummary from '../../components/general/ErrorSummary'
+import PasswordField from '../../components/auth/PasswordField'
+import TextField from '../../components/general/TextField'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useRouteFocus } from '../../hooks/useRouteFocus'
+import { MIN_PASSWORD_LENGTH, isBlank, isValidEmail, meetsMinimumLength } from '../../validation'
+import type { Problem } from '../../validation'
 
 export default function CreateAccountPage() {
   const { createAccount, busy } = useAuth()

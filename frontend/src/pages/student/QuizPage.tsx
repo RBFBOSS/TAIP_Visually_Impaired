@@ -15,9 +15,9 @@ import {
   type QuizCard,
   type QuizProgress,
   type QuizRating,
-} from "../api/lessons";
-import { usePageTitle } from "../hooks/usePageTitle";
-import { useRouteFocus } from "../hooks/useRouteFocus";
+} from "../../api/lessons";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import { useRouteFocus } from "../../hooks/useRouteFocus";
 
 const RATINGS: { value: QuizRating; label: string }[] = [
   { value: "AGAIN", label: "Again" },

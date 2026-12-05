@@ -53,13 +53,19 @@ def get_materials_repository(db: Session = Depends(get_db)) -> StudyMaterialRepo
 
 
 def get_document_service(
+    request: Request,
     repository: DocumentRepository = Depends(get_document_repository),
     study_material_repository: StudyMaterialRepository = Depends(get_materials_repository),
 ) -> DocumentService:
     """Build DocumentService per request."""
+    storage_repo = getattr(request.app.state, "supabase_storage", None)
+    # If ObjectStorageRepository wraps the Supabase client (e.g., storage_repo.client),
+    # pass the underlying client; otherwise pass storage_repo directly:
+    raw_client = getattr(storage_repo, "client", storage_repo)
     return DocumentService(
         repository=repository,
         study_material_repository=study_material_repository,
+        storage_client=raw_client,
     )
 
 

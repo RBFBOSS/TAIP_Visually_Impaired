@@ -104,6 +104,36 @@ async def list_documents(
     return [DocumentSummaryResponse.model_validate(doc) for doc in documents]
 
 
+@router.get("/{document_id}/file-url")
+async def get_document_file_url(
+    document_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[DocumentService, Depends(get_document_service)],
+) -> dict[str, str]:
+    try:
+        url = await service.get_file_url(
+            student_id=current_user.id,
+            document_id=document_id,
+        )
+    except DocumentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except StorageUploadError as exc:
+        logger.exception("Failed to create signed URL for document %s: %s", document_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to generate PDF file URL",
+        ) from exc
+
+    if not url:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="File URL is not available for this document.",
+        )
+
+    return {"url": url}
+
 @router.get(
     "/{document_id}",
     response_model=DocumentDetailResponse,

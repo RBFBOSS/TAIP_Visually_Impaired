@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
-import SuccessBanner from '../components/SuccessBanner'
-import { usePageTitle } from '../hooks/usePageTitle'
-import { useRouteFocus } from '../hooks/useRouteFocus'
+import SuccessBanner from '../../components/auth/SuccessBanner'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useRouteFocus } from '../../hooks/useRouteFocus'
 
 export default function AccountCreatedPage() {
   usePageTitle('Account created – EVIS')

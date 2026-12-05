@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { useAuth } from '../auth/useAuth'
-import ErrorSummary from '../components/ErrorSummary'
-import PasswordField from '../components/PasswordField'
-import SuccessBanner from '../components/SuccessBanner'
-import TextField from '../components/TextField'
-import { usePageTitle } from '../hooks/usePageTitle'
-import { useRouteFocus } from '../hooks/useRouteFocus'
-import { isBlank, isValidEmail } from '../validation'
-import type { Problem } from '../validation'
+import { useAuth } from '../../auth/useAuth'
+import ErrorSummary from '../../components/general/ErrorSummary'
+import PasswordField from '../../components/auth/PasswordField'
+import SuccessBanner from '../../components/auth/SuccessBanner'
+import TextField from '../../components/general/TextField'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useRouteFocus } from '../../hooks/useRouteFocus'
+import { isBlank, isValidEmail } from '../../validation'
+import type { Problem } from '../../validation'
 
 export default function SignInPage() {
   const { signIn, busy } = useAuth()
@@ -80,6 +80,7 @@ export default function SignInPage() {
       setProblems([{ fieldId: 'email', message: result.message }])
       return
     }
+<<<<<<< HEAD:frontend/src/pages/SignInPage.tsx
     const nextRoute =
       result.session.role === 'admin'
         ? '/admin'
@@ -87,6 +88,9 @@ export default function SignInPage() {
           ? '/validator'
           : '/documents?signed-in=1'
     navigate(nextRoute)
+=======
+    navigate(result.session.role === 'admin' ? '/admin' : '/documents?signed-in=1')
+>>>>>>> 5dd1b4b (Refactored frontend and made the pdf file visible in the lesson page + added my AI assistance reports):frontend/src/pages/auth/SignInPage.tsx
   }
 
   return (

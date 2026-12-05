@@ -1,4 +1,4 @@
-import { authHeaders } from '../auth/apiAuthService'
+import { authHeaders } from "../../auth/apiAuthService"
 import {
   useId,
   useRef,

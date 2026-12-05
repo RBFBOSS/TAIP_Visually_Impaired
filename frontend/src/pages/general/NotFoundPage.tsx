@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
-import { usePageTitle } from '../hooks/usePageTitle'
-import { useRouteFocus } from '../hooks/useRouteFocus'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useRouteFocus } from '../../hooks/useRouteFocus'
 
 export default function NotFoundPage() {
   usePageTitle('Page not found – EVIS')

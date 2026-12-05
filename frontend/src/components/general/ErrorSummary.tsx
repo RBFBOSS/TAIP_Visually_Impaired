@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { Problem } from '../validation'
+import type { Problem } from '../../validation'
 
 function focusField(fieldId: string) {
   const field = document.getElementById(fieldId)

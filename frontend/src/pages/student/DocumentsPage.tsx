@@ -1,10 +1,10 @@
-import { authHeaders } from '../auth/apiAuthService'
+import { authHeaders } from '../../auth/apiAuthService'
   import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { useAuth } from '../auth/useAuth'
-import SuccessBanner from '../components/SuccessBanner'
-import { usePageTitle } from '../hooks/usePageTitle'
-import { useRouteFocus } from '../hooks/useRouteFocus'
+import { useAuth } from '../../auth/useAuth'
+import SuccessBanner from '../../components/auth/SuccessBanner'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useRouteFocus } from '../../hooks/useRouteFocus'
 
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024 // 25 MB
 const DEFAULT_UPLOAD_ERROR = 'The PDF could not be uploaded. Try again.'

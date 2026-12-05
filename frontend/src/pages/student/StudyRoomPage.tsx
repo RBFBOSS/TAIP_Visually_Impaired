@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../auth/useAuth'
-import { fetchDocuments, type DocumentListItem } from '../api/lessons'
-import { type UploadedLessonData } from '../components/PdfUploader'
-import { usePageTitle } from '../hooks/usePageTitle'
-import { useRouteFocus } from '../hooks/useRouteFocus'
-import PdfUploader from '../components/PdfUploader'
+import { useAuth } from '../../auth/useAuth'
+import { fetchDocuments, type DocumentListItem } from '../../api/lessons'
+import { type UploadedLessonData } from '../../components/student/PdfUploader'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useRouteFocus } from '../../hooks/useRouteFocus'
+import PdfUploader from '../../components/student/PdfUploader'
 
 const uploadedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import axios from "axios";
 import { authHeaders } from "../auth/apiAuthService";
 
@@ -348,3 +349,8 @@ export async function skipQuizCard(
     throw quizActionError(error, "Unable to skip the card.");
   }
 }
+=======
+export * from "./documents";
+export * from "./materials";
+export * from "./quiz";
+>>>>>>> 5dd1b4b (Refactored frontend and made the pdf file visible in the lesson page + added my AI assistance reports)
