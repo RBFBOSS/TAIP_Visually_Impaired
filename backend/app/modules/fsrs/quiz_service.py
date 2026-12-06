@@ -1,5 +1,6 @@
 from collections import Counter
 from collections.abc import Sequence, Set
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import UUID
@@ -124,10 +125,49 @@ def apply_review(
 
 
 def _eligible_cards(document_id: UUID) -> Select[tuple[Flashcard]]:
+    approved_count = select(func.count()).select_from(Flashcard).where(
+        Flashcard.document_id == document_id,
+        Flashcard.status == ApprovalStatus.APPROVED,
+    ).scalar_subquery()
+    page_count = select(Document.page_count).where(Document.id == document_id).scalar_subquery()
+    draft_is_needed = or_(
+        approved_count == 0,
+        and_(page_count.is_not(None), approved_count < page_count * 2),
+    )
     return select(Flashcard).where(
         Flashcard.document_id == document_id,
-        Flashcard.status.in_((ApprovalStatus.DRAFT, ApprovalStatus.APPROVED)),
+        or_(
+            Flashcard.status == ApprovalStatus.APPROVED,
+            and_(draft_is_needed, Flashcard.status == ApprovalStatus.DRAFT),
+        ),
     )
+
+
+@dataclass(frozen=True)
+class StudySetPolicy:
+    statuses: tuple[ApprovalStatus, ...]
+    uses_unvalidated_flashcards: bool
+    warning: str | None
+    warning_audience: str | None
+
+
+def study_set_policy(approved_count: int, page_count: int | None) -> StudySetPolicy:
+    if approved_count == 0:
+        return StudySetPolicy(
+            (ApprovalStatus.DRAFT,),
+            True,
+            "This document has no validated flashcards. You will be tested with a set of unvalidated flashcards.",
+            "user",
+        )
+    threshold = (page_count or 0) * 2
+    if page_count is not None and approved_count < threshold:
+        return StudySetPolicy(
+            (ApprovalStatus.APPROVED, ApprovalStatus.DRAFT),
+            True,
+            f"This document has {approved_count} validated flashcards; {threshold} are recommended for {page_count} pages.",
+            "student",
+        )
+    return StudySetPolicy((ApprovalStatus.APPROVED,), False, None, None)
 
 
 def _cards_with_state(user_id: UUID, document_id: UUID) -> Select[tuple[Flashcard, FsrsState]]:
@@ -208,6 +248,16 @@ class QuizService:
         if session.status == SessionStatus.INTERRUPTED:
             raise QuizConflictError("This quiz session is no longer active.")
         cards = [(card, state) for card, state in self.db.execute(_cards_with_state(user_id, session.document_id))]
+        approved_count = self.db.scalar(select(func.count()).select_from(Flashcard).where(
+            Flashcard.document_id == session.document_id,
+            Flashcard.status == ApprovalStatus.APPROVED,
+        )) or 0
+        document = self.db.get(Document, session.document_id)
+        policy = (
+            study_set_policy(approved_count, document.page_count if document else None)
+            if cards
+            else StudySetPolicy((ApprovalStatus.APPROVED,), False, None, None)
+        )
         reviews, skips = self._activity(session.id, {card.id for card, _ in cards})
         now = datetime.now(UTC)
         selected = (
@@ -224,9 +274,17 @@ class QuizService:
                 state=state.state if state is not None else FsrsCardState.NEW,
                 due_at=state.due_at if state is not None else None,
                 review_in_seconds=review_intervals(card.id, state, now),
+                status=card.status,
             )
         return QuizNextCardResponse(
             card=card_response, reviewed=len(reviews), skipped=len(skips), total=len(cards),
+            warning=policy.warning, warning_audience=policy.warning_audience,
+            uses_unvalidated_flashcards=policy.uses_unvalidated_flashcards,
+            card_warning=(
+                "This flashcard has not been validated."
+                if card_response is not None and card_response.status == ApprovalStatus.DRAFT
+                else None
+            ),
             rating_counts=dict(Counter(log.rating for log in reviews.values())),
             thinking_time_ms=sum(log.response_latency_ms for log in reviews.values()),
             time_spent_ms=(
@@ -248,7 +306,24 @@ class QuizService:
             func.count().filter(~new_card, FsrsState.due_at <= datetime.now(UTC)).label("due_cards"),
             func.min(FsrsState.due_at).filter(~new_card).label("next_due_at"),
         )
-        return QuizProgressResponse.model_validate(self.db.execute(stmt).mappings().one())
+        counts = dict(self.db.execute(stmt).mappings().one())
+        approved_count = self.db.scalar(select(func.count()).select_from(Flashcard).where(
+            Flashcard.document_id == document_id,
+            Flashcard.status == ApprovalStatus.APPROVED,
+        )) or 0
+        page_count = self.db.scalar(select(Document.page_count).where(Document.id == document_id))
+        if counts["total_cards"] > 0:
+            policy = study_set_policy(approved_count, page_count)
+        else:
+            policy = StudySetPolicy((ApprovalStatus.APPROVED,), False, None, None)
+        return QuizProgressResponse(
+            **counts,
+            approved_cards=approved_count,
+            page_count=page_count,
+            warning=policy.warning,
+            warning_audience=policy.warning_audience,
+            uses_unvalidated_flashcards=policy.uses_unvalidated_flashcards,
+        )
 
     def submit_review(
         self,

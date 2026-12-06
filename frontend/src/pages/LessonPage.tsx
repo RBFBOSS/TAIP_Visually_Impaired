@@ -54,6 +54,7 @@ export default function LessonPage() {
 
   const [title, setTitle] = useState<string>("");
   const [filename, setFilename] = useState<string>("");
+  const [pageCount, setPageCount] = useState<number | null>(null);
   const [summaryText, setSummaryText] = useState<string | null>(null);
   const [flashcards, setFlashcards] = useState<FlashcardResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -96,6 +97,7 @@ export default function LessonPage() {
         const resolvedTitle = stripPdfExtension(doc.filename) || doc.filename;
         setFilename(doc.filename);
         setTitle(resolvedTitle);
+        setPageCount(doc.page_count ?? null);
 
         let attempts = 0;
         while (
@@ -179,6 +181,25 @@ export default function LessonPage() {
   };
 
   const ready = !loading && !errorMsg;
+  const approvedCards = flashcards.filter((card) => card.status === "APPROVED");
+  const approvedCount = approvedCards.length;
+  const recommendedCount = pageCount != null ? pageCount * 2 : null;
+  const needsDrafts =
+    approvedCount === 0 || (recommendedCount != null && approvedCount < recommendedCount);
+  const visibleFlashcards =
+    flashcards.length === 0
+      ? []
+      : needsDrafts
+        ? flashcards.filter((card) => (card.status ?? "DRAFT") !== "REJECTED")
+        : approvedCards;
+  const flashcardsWarning =
+    visibleFlashcards.length === 0
+      ? null
+      : approvedCount === 0
+        ? "This document has no validated flashcards. You will be tested with a set of unvalidated flashcards."
+        : recommendedCount != null && approvedCount < recommendedCount
+          ? `This document has ${approvedCount} validated flashcards; ${recommendedCount} are recommended for ${pageCount} pages.`
+          : null;
 
   return (
     <main id="main-content" className="container" tabIndex={-1}>
@@ -263,8 +284,13 @@ export default function LessonPage() {
       {ready && mode === "flashcards" && (
         <section className="document-section" aria-label="Lesson flashcards">
           <h2>Flashcards</h2>
-          {flashcards.length === 0 ? (
-            <p className="hint">No flashcards generated for this lesson yet.</p>
+          {flashcardsWarning && (
+            <div className="warning-banner" role="status" aria-live="polite">
+              <p>{flashcardsWarning}</p>
+            </div>
+          )}
+          {visibleFlashcards.length === 0 ? (
+            <p className="hint">No flashcards available for this lesson yet.</p>
           ) : (
             <pre
               style={{
@@ -275,11 +301,12 @@ export default function LessonPage() {
                 margin: 0,
               }}
             >
-              {flashcards
-                .map(
-                  (card, idx) =>
-                    `Card ${idx + 1}\nQuestion: ${card.question}\nAnswer: ${card.answer}`,
-                )
+              {visibleFlashcards
+                .map((card, idx) => {
+                  const statusLabel =
+                    card.status === "APPROVED" ? "Validated" : "Unvalidated yet";
+                  return `Card ${idx + 1} (${statusLabel})\nQuestion: ${card.question}\nAnswer: ${card.answer}`;
+                })
                 .join("\n\n---\n\n")}
             </pre>
           )}

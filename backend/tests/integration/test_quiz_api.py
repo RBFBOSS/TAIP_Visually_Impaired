@@ -55,7 +55,7 @@ def data(connection):
     with db_session(connection) as db, db.begin():
         student_id = db.execute(text("INSERT INTO users DEFAULT VALUES RETURNING id")).scalar_one()
         other_student_id = db.execute(text("INSERT INTO users DEFAULT VALUES RETURNING id")).scalar_one()
-        lesson = Document(student_id=student_id, filename="Quiz.pdf", status=ProcessingStatus.COMPLETED)
+        lesson = Document(student_id=student_id, filename="Quiz.pdf", status=ProcessingStatus.COMPLETED, page_count=2)
         other = Document(student_id=other_student_id, filename="Other quiz.pdf")
         rejected_only = Document(student_id=student_id, filename="Rejected cards.pdf")
         db.add_all([lesson, other, rejected_only])
@@ -165,6 +165,10 @@ def test_quiz_persists_each_review_and_completes_without_repeats(client, connect
     assert review(client, path, second_id, "EASY").status_code == 201
     assert client.get(f"{path}/next-card").json() == {
         "card": None, "reviewed": 2, "skipped": 0, "total": 2,
+        "warning": "This document has 1 validated flashcards; 4 are recommended for 2 pages.",
+        "warning_audience": "student",
+        "uses_unvalidated_flashcards": True,
+        "card_warning": None,
         "rating_counts": {"GOOD": 1, "EASY": 1}, "thinking_time_ms": 2750, "time_spent_ms": 5000,
     }
     assert client.get(f"/quiz/documents/{data.lesson.id}/open-session").json() is None
@@ -201,6 +205,10 @@ def test_skipping_does_not_grade_or_remove_a_card_from_the_next_quiz(client, con
     assert review(client, path, rated, "EASY").status_code == 201
     assert client.get(f"{path}/next-card").json() == {
         "card": None, "reviewed": 1, "skipped": 1, "total": 2,
+        "warning": "This document has 1 validated flashcards; 4 are recommended for 2 pages.",
+        "warning_audience": "student",
+        "uses_unvalidated_flashcards": True,
+        "card_warning": None,
         "rating_counts": {"EASY": 1}, "thinking_time_ms": 1375, "time_spent_ms": 3750,
     }
     with db_session(connection) as db:
@@ -228,6 +236,10 @@ def test_last_skip_completes_an_all_skipped_quiz(client, connection, data):
     assert last.status_code == 201
     assert client.get(f"{path}/next-card").json() == {
         "card": None, "reviewed": 0, "skipped": 2, "total": 2,
+        "warning": "This document has 1 validated flashcards; 4 are recommended for 2 pages.",
+        "warning_audience": "student",
+        "uses_unvalidated_flashcards": True,
+        "card_warning": None,
         "rating_counts": {}, "thinking_time_ms": 0, "time_spent_ms": 5500,
     }
     assert client.get(f"/quiz/documents/{data.lesson.id}/open-session").json() is None
@@ -389,6 +401,10 @@ def test_quiz_feed_uses_only_the_current_students_fsrs_state(client, connection,
     assert datetime.fromisoformat(before_counts.pop("next_due_at")) == last_review + timedelta(days=8)
     assert before_counts == {
         "total_cards": 2, "new_cards": 1, "learning_cards": 0, "learned_cards": 1, "due_cards": 1,
+        "approved_cards": 1, "page_count": 2,
+        "warning": "This document has 1 validated flashcards; 4 are recommended for 2 pages.",
+        "warning_audience": "student",
+        "uses_unvalidated_flashcards": True,
     }
     session = start_quiz(client, data.lesson.id)
     path = f"/quiz/sessions/{session['id']}"
@@ -410,6 +426,10 @@ def test_quiz_feed_uses_only_the_current_students_fsrs_state(client, connection,
         assert datetime.fromisoformat(after_counts.pop("next_due_at")) == states[data.student_id].due_at
         assert after_counts == {
             "total_cards": 2, "new_cards": 0, "learning_cards": 1, "learned_cards": 1, "due_cards": 0,
+            "approved_cards": 1, "page_count": 2,
+            "warning": "This document has 1 validated flashcards; 4 are recommended for 2 pages.",
+            "warning_audience": "student",
+            "uses_unvalidated_flashcards": True,
         }
 
 
@@ -423,6 +443,8 @@ def test_invalid_requests_leave_the_session_and_reviews_unchanged(client, connec
     assert client.get(f"/quiz/documents/{uuid4()}/open-session").status_code == 404
     assert client.get(f"/quiz/documents/{data.rejected_lesson.id}/progress").json() == {
         "total_cards": 0, "new_cards": 0, "learning_cards": 0, "learned_cards": 0, "due_cards": 0, "next_due_at": None,
+        "approved_cards": 0, "page_count": None,
+        "warning": None, "warning_audience": None, "uses_unvalidated_flashcards": False,
     }
     assert client.get(f"/quiz/sessions/{uuid4()}/next-card").status_code == 404
     assert skip(client, path, data.rejected.id).status_code == 404

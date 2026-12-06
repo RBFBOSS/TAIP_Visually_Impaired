@@ -24,6 +24,9 @@ class FlashcardResponse(BaseModel):
     question: str
     answer: str
     citations: list[dict]
+    status: str = "DRAFT"
+    validated_by: UUID | None = None
+    validated_at: Any | None = None
 
     @classmethod
     def from_domain(cls, flashcard: Flashcard | dict[str, Any]) -> "FlashcardResponse":
@@ -34,6 +37,9 @@ class FlashcardResponse(BaseModel):
                 document_id=flashcard["document_id"],
                 question=flashcard["question"],
                 answer=flashcard["answer"],
+                status=getattr(flashcard.get("status"), "value", flashcard.get("status", "DRAFT")),
+                validated_by=flashcard.get("validated_by"),
+                validated_at=flashcard.get("validated_at"),
                 citations=[
                     c
                     if isinstance(c, dict)
@@ -51,6 +57,9 @@ class FlashcardResponse(BaseModel):
             document_id=flashcard.document_id,
             question=flashcard.question,
             answer=flashcard.answer,
+            status=getattr(getattr(flashcard, "status", "DRAFT"), "value", getattr(flashcard, "status", "DRAFT")),
+            validated_by=getattr(flashcard, "validated_by", None),
+            validated_at=getattr(flashcard, "validated_at", None),
             citations=[
                 c.model_dump()
                 if hasattr(c, "model_dump")
@@ -99,6 +108,10 @@ class GenerationEnqueueRequest(BaseModel):
     from_page: int = Field(default=1, ge=1, alias="fromPage")
     to_page: Optional[int] = Field(default=None, ge=1, alias="toPage")
     force_regenerate: bool = Field(default=False, alias="forceRegenerate")
+
+
+class FlashcardValidationRequest(BaseModel):
+    status: str = Field(pattern="^(APPROVED|REJECTED)$")
 
 
 class GenerationEnqueueResponse(BaseModel):

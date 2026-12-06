@@ -214,6 +214,8 @@ function LessonQuiz({ documentId, initialTitle }: { documentId: string; initialT
   const [lessonAttempt, setLessonAttempt] = useState(0);
   const [run, setRun] = useState<QuizRun | null>(null);
   const [shown, setShown] = useState<ShownCard | null>(null);
+  const [quizWarning, setQuizWarning] = useState<string | null>(null);
+  const [cardWarning, setCardWarning] = useState<string | null>(null);
   const [thinkingMs, setThinkingMs] = useState<number | null>(null);
   const [result, setResult] = useState<"complete" | "ended" | null>(null);
   const [latestProgress, setLatestProgress] = useState<ProgressUpdate | null>(null);
@@ -333,9 +335,12 @@ function LessonQuiz({ documentId, initialTitle }: { documentId: string; initialT
     // Keep lesson progress ready so End quiz can show the summary without a request.
     if (refreshProgress) void refreshLessonProgress();
     try {
-      const [{ card, ...activity }, checkedAt] = await fetchNextQuizCard(current.sessionId, request.signal)
+      const [next, checkedAt] = await fetchNextQuizCard(current.sessionId, request.signal)
         .then((next) => [next, Date.now()] as const);
       if (request.signal.aborted) return;
+      const { card, warning, card_warning, ...activity } = next;
+      setQuizWarning(warning);
+      setCardWarning(card_warning);
       setRun({ ...activity, sessionId: current.sessionId });
       if (card) {
         setShown({
@@ -510,6 +515,12 @@ function LessonQuiz({ documentId, initialTitle }: { documentId: string; initialT
       )}
       {!run && stats && (
         <>
+          {stats.warning && (
+            <div className="warning-banner" role="status" aria-live="polite">
+              <h2>Flashcard validation notice</h2>
+              <p>{stats.warning}</p>
+            </div>
+          )}
           <section className="quiz-overview" aria-labelledby="quiz-overview-heading">
             <h2 id="quiz-overview-heading">{stats.total_cards} {stats.total_cards === 1 ? "flashcard" : "flashcards"} in this lesson</h2>
             {stats.total_cards === 0 ? (
@@ -554,6 +565,11 @@ function LessonQuiz({ documentId, initialTitle }: { documentId: string; initialT
 
       {run && !result && (
         <>
+          {quizWarning && (
+            <p className="warning-banner warning-message" role="status" aria-live="polite">
+              {quizWarning}
+            </p>
+          )}
           <div className="quiz-progress">
             <ul className="quiz-progress__counts" role="list" aria-label="Quiz progress">
               <li>Reviewed <strong>{reviewed}</strong></li>
@@ -566,6 +582,7 @@ function LessonQuiz({ documentId, initialTitle }: { documentId: string; initialT
           </div>
           {shown && (
             <section className="card" aria-labelledby="card-position">
+              {cardWarning && <p className="warning-message" role="status" aria-live="polite">{cardWarning}</p>}
               <p className="card__position" id="card-position">{shown.position}</p>
               <p className="card__status" id="card-status">{shown.status}</p>
               <p className="card__label">Question</p>

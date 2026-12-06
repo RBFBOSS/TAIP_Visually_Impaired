@@ -15,6 +15,8 @@
   --success-text: #ffffff;
   --focus: #ffdd00;
   --border: #0b0c0c;
+  --warning-bg: #fff8e1;
+  --warning-border: #9a3412;
   color-scheme: light;
 }
 [data-theme='dark'] {
@@ -27,6 +29,8 @@
   --success-text: #000000;
   --focus: #ffdd00;
   --border: #ffffff;
+  --warning-bg: #261b00;
+  --warning-border: #fbbf24;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -40,6 +44,8 @@
     --success-text: #000000;
     --focus: #ffdd00;
     --border: #ffffff;
+    --warning-bg: #261b00;
+    --warning-border: #fbbf24;
     color-scheme: dark;
   }
 }
@@ -345,6 +351,29 @@ a:focus-visible {
 }
 .success-banner a {
   color: inherit;
+}
+
+.warning-banner {
+  background: var(--warning-bg);
+  color: var(--text);
+  border: 2px solid var(--border);
+  border-left: 6px solid var(--warning-border);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.warning-banner h2 {
+  margin-top: 0;
+  font-size: 1.3rem;
+}
+.warning-banner p:last-child {
+  margin-bottom: 0;
+}
+.warning-message {
+  font-weight: 700;
+  border-left: 6px solid var(--warning-border);
+  padding: 0.75rem 1rem;
+  background: var(--warning-bg);
+  margin-bottom: 1rem;
 }
 
 .visually-hidden {
