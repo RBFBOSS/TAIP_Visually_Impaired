@@ -6,11 +6,16 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
+from app.models.enums import ApprovalStatus
 from app.modules.admin.auth import CurrentUser, get_current_user
-from app.modules.generation.schemas import FlashcardResponse, SummaryResponse
+from app.modules.generation.schemas import FlashcardResponse, FlashcardValidationRequest, SummaryResponse
 from app.modules.materials.dependencies import get_materials_service
 from app.modules.materials.exceptions import FlashcardNotFoundError
-from app.modules.materials.materials_service import MaterialsService
+from app.modules.materials.materials_service import (
+    FlashcardValidationForbiddenError,
+    FlashcardValidationStatusError,
+    MaterialsService,
+)
 
 from app.modules.materials.dependencies import _citation_to_dict
 
@@ -22,7 +27,7 @@ router = APIRouter(
 
 
 def check_document_access(document_id: UUID, user: CurrentUser, db: Session):
-    if user.role == "admin":
+    if user.role in ("admin", "validator"):
         return
     allowed = db.execute(
         text("""
@@ -87,3 +92,30 @@ async def get_flashcard(
         return FlashcardResponse.from_domain(flashcard)
     except FlashcardNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.patch("/validation/documents/{document_id}/flashcards/{flashcard_id}", response_model=FlashcardResponse)
+async def validate_flashcard(
+    document_id: UUID,
+    flashcard_id: UUID,
+    body: FlashcardValidationRequest,
+    service: MaterialsService = Depends(get_materials_service),
+    user: CurrentUser = Depends(get_current_user),
+):
+    if user.role != "validator":
+        raise HTTPException(status_code=403, detail="Only validators can validate flashcards.")
+    try:
+        flashcard = await service.validate_flashcard(
+            document_id=document_id,
+            flashcard_id=flashcard_id,
+            status=ApprovalStatus(body.status),
+            validator_id=user.id,
+            validator_role=user.role,
+        )
+    except FlashcardValidationForbiddenError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except FlashcardValidationStatusError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FlashcardNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return FlashcardResponse.from_domain(flashcard)

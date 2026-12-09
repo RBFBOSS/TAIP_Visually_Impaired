@@ -5,7 +5,17 @@ from redis.asyncio import Redis
 
 from app.core.aspects.cache import cached, invalidate
 from app.core.config import settings
+from app.models.enums import ApprovalStatus, UserRole
+from app.modules.materials.exceptions import FlashcardNotFoundError
 from app.modules.materials.materials_repository import StudyMaterialRepository
+
+
+class FlashcardValidationForbiddenError(Exception):
+    pass
+
+
+class FlashcardValidationStatusError(Exception):
+    pass
 
 
 class MaterialsService:
@@ -64,3 +74,19 @@ class MaterialsService:
     )
     async def load_flashcard(self, flashcard_id: UUID):
         return self.repository.find_flashcard_by_id(flashcard_id)
+
+    @invalidate(["materials:doc:{document_id}:*", "materials:flashcard:{flashcard_id}"], redis_attr="redis")
+    async def validate_flashcard(
+        self, document_id: UUID, flashcard_id: UUID, status: ApprovalStatus,
+        validator_id: UUID, validator_role: str,
+    ):
+        if validator_role != UserRole.VALIDATOR:
+            raise FlashcardValidationForbiddenError("Only validators can validate flashcards.")
+        if status not in (ApprovalStatus.APPROVED, ApprovalStatus.REJECTED):
+            raise FlashcardValidationStatusError("Status must be approved or rejected.")
+        flashcard = self.repository.update_flashcard_validation(
+            document_id, flashcard_id, status, validator_id,
+        )
+        if flashcard is None:
+            raise FlashcardNotFoundError("Flashcard not found.")
+        return flashcard

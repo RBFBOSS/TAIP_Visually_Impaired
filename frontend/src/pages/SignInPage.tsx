@@ -80,7 +80,13 @@ export default function SignInPage() {
       setProblems([{ fieldId: 'email', message: result.message }])
       return
     }
-+    navigate(result.session.role === 'admin' ? '/admin' : '/documents?signed-in=1')
+    const nextRoute =
+      result.session.role === 'admin'
+        ? '/admin'
+        : result.session.role === 'validator'
+          ? '/validator'
+          : '/documents?signed-in=1'
+    navigate(nextRoute)
   }
 
   return (

@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import List, Optional, Tuple
 from uuid import UUID, uuid4
 
@@ -5,7 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.learning import Citation, Flashcard
-from app.models.documents import DocumentProcessingSummary as SummaryORM
+from app.models.documents import Document as DocumentORM, DocumentProcessingSummary as SummaryORM
 from app.models.learning import Citation as CitationORM
 from app.models.learning import Flashcard as FlashcardORM
 
@@ -53,6 +54,7 @@ class StudyMaterialRepository:
             select(FlashcardORM)
             .where(FlashcardORM.document_id == document_id)
             .options(selectinload(FlashcardORM.citations))
+            .order_by(FlashcardORM.created_at.asc(), FlashcardORM.id.asc())
         )
         orm_flashcards = self.db.scalars(stmt).all()
         return [self._flashcard_to_domain(fc) for fc in orm_flashcards]
@@ -105,6 +107,9 @@ class StudyMaterialRepository:
             document_id=orm_flashcard.document_id,
             question=orm_flashcard.question,
             answer=orm_flashcard.answer,
+            status=orm_flashcard.status,
+            validated_by=orm_flashcard.validated_by,
+            validated_at=orm_flashcard.validated_at,
             citations=[
                 Citation(
                     id=citation.id,
@@ -126,6 +131,24 @@ class StudyMaterialRepository:
         if orm_flashcard is None:
             return None
         return self._flashcard_to_domain(orm_flashcard)
+
+    def update_flashcard_validation(self, document_id, flashcard_id, status, validator_id):
+        flashcard = self.db.scalar(
+            select(FlashcardORM).where(
+                FlashcardORM.id == flashcard_id,
+                FlashcardORM.document_id == document_id,
+            ).options(selectinload(FlashcardORM.citations))
+        )
+        if flashcard is None:
+            return None
+        flashcard.status = status
+        flashcard.validated_by = validator_id
+        flashcard.validated_at = datetime.now(UTC)
+        document = self.db.get(DocumentORM, document_id)
+        if document is not None and document.managed_by_validator_id is None:
+            document.managed_by_validator_id = validator_id
+        self.db.commit()
+        return self._flashcard_to_domain(flashcard)
 
     def find_summary_by_document_id(self, document_id: UUID) -> Optional[Tuple[str, Citation]]:
         return self.find_summary(document_id)

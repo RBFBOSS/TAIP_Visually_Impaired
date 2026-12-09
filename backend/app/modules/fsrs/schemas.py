@@ -50,10 +50,15 @@ class QuizCardResponse(BaseModel):
     state: FsrsCardState
     due_at: datetime | None
     review_in_seconds: dict[RecallRating, int]
+    status: str
 
 
 class QuizNextCardResponse(BaseModel):
     card: QuizCardResponse | None
+    warning: str | None = None
+    warning_audience: str | None = None
+    uses_unvalidated_flashcards: bool = False
+    card_warning: str | None = None
     reviewed: int
     skipped: int
     total: int
@@ -69,6 +74,11 @@ class QuizProgressResponse(BaseModel):
     learned_cards: int
     due_cards: int
     next_due_at: datetime | None
+    approved_cards: int = 0
+    page_count: int | None = None
+    warning: str | None = None
+    warning_audience: str | None = None
+    uses_unvalidated_flashcards: bool = False
 
 
 class QuizCardActionRequest(BaseModel):

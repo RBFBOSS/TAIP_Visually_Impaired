@@ -17,6 +17,7 @@ from app.modules.documents.routes import router as documents_router
 from app.modules.fsrs.routes import router as quiz_router
 from app.modules.generation.routes import router as generation_router
 from app.modules.materials.routes import router as materials_router
+from app.modules.validator.routes import router as validator_router
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +85,7 @@ def create_app() -> FastAPI:
     application.include_router(quiz_router)
     application.include_router(auth_router)
     application.include_router(admin_router)
+    application.include_router(validator_router)
     return application
 
 
