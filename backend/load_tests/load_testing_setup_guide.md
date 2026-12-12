@@ -42,7 +42,7 @@ eval "$(python load_tests/seed_test_data.py)"
 In the **same** terminal session where you exported the variables, activate the headless Locust test run:
 
 ```bash
-locust -f load_tests/locustfile.py --host http://localhost:8000 --headless -u 10 -r 2 -t 1m --html=load_tests/report.html
+locust -f load_tests/locustfile.py --host http://localhost:8000 --headless -u 100 -r 5 -t 5m --html=load_tests/report.html
 ```
 
 ### Command Flags Explained
@@ -50,14 +50,42 @@ locust -f load_tests/locustfile.py --host http://localhost:8000 --headless -u 10
 * `-f load_tests/locustfile.py`: Path to the Locust test definition.
 * `--host http://localhost:8000`: Target API base URL.
 * `--headless`: Runs Locust in CLI mode without launching the web UI.
-* `-u 10`: Simulates **10 concurrent users**.
-* `-r 2`: Spawns **2 users per second** until reaching 10 users.
-* `-t 1m`: Runs the test for **1 minute**.
+* `-u 100`: Simulates **100 concurrent users**.
+* `-r 5`: Spawns **5 users per second** until reaching 100 users (approximately 20 seconds).
+* `-t 5m`: Runs the test for **5 minutes**.
 * `--html=load_tests/report.html`: Exports the complete test summary and charts to an HTML file.
+
+
+## Step 5: Load Test Results
+
+The following results were recorded using the 100-user, 5-minute Locust run above. Response times are in milliseconds, and percentiles are approximated.
+
+### Aggregated Results
+
+* **Total requests:** 20,305
+* **Median response time (P50):** 44 ms
+* **P95 response time:** 160 ms
+* **P99 response time:** 220 ms
+* **P99.9 response time:** 320 ms
+* **Maximum response time:** 415 ms
+
+### Results by Endpoint
+
+* `GET /documents`: 2,317 requests; P50 32 ms, P95 89 ms, P99 170 ms, maximum 280 ms.
+* `POST /documents/[id]/generate`: 1,560 requests; P50 34 ms, P95 130 ms, P99 190 ms, maximum 397 ms.
+* `GET /documents/[id]/status`: 2,316 requests; P50 70 ms, P95 120 ms, P99 180 ms, maximum 415 ms.
+* `GET /materials/flashcards/[id]`: 3,925 requests; P50 28 ms, P95 88 ms, P99 160 ms, maximum 270 ms.
+* `GET /materials/summary/[id]`: 3,925 requests; P50 27 ms, P95 93 ms, P99 150 ms, maximum 370 ms.
+* `POST /quiz/sessions`: 3,131 requests; P50 130 ms, P95 210 ms, P99 280 ms, maximum 380 ms.
+* `GET /quiz/sessions/[id]/next-card`: 3,131 requests; P50 31 ms, P95 98 ms, P99 170 ms, maximum 369 ms.
+
+The results show that the aggregated P95 response time was 160 ms and the aggregated P99 was 220 ms during this run. `POST /quiz/sessions` had the highest median response time (130 ms), while `GET /documents/[id]/status` recorded the highest maximum response time (415 ms).
+
+These measurements describe this specific test run and environment. They do not, by themselves, establish production capacity or a service-level objective. Review the Locust HTML report for failure rates, throughput, and recorded errors alongside these latency percentiles.
 
 ## Step 4: View the Results
 
-Once the 1-minute run completes, open the generated HTML report in any web browser:
+Once the 5-minute run completes, open the generated HTML report in any web browser:
 
 ```text
 load_tests/report.html

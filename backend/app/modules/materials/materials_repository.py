@@ -24,16 +24,34 @@ class StudyMaterialRepository:
         summary_citation: Citation,
         flashcards: List[Flashcard],
     ) -> None:
-        """Replaces the study material stored for one document in a single transaction."""
+        """Updates study material without deleting flashcards referenced by review logs."""
+        from app.models.reviews import ReviewLog as ReviewLogORM
+
+        referenced_flashcard_ids = select(ReviewLogORM.flashcard_id).where(
+            ReviewLogORM.flashcard_id.is_not(None)
+        )
         self.db.execute(
-            delete(FlashcardORM).where(FlashcardORM.document_id == document_id)
+            delete(FlashcardORM).where(
+                FlashcardORM.document_id == document_id,
+                FlashcardORM.id.not_in(referenced_flashcard_ids),
+            )
         )
         self._save_summary(document_id, summary, summary_citation)
-        self.db.add_all(
-            [self._flashcard_to_orm(flashcard) for flashcard in flashcards]
-        )
-        self.db.commit()
 
+        existing_ids = set(
+            self.db.scalars(
+                select(FlashcardORM.id).where(FlashcardORM.document_id == document_id)
+            ).all()
+        )
+        new_flashcards = [
+            self._flashcard_to_orm(flashcard)
+            for flashcard in flashcards
+            if flashcard.id not in existing_ids
+        ]
+        if new_flashcards:
+            self.db.add_all(new_flashcards)
+        self.db.commit()
+        
     def find_summary(self, document_id: UUID) -> Optional[Tuple[str, Citation]]:
         """Returns the (summary, citation) saved for a document, or None."""
         summary_orm = self.db.get(SummaryORM, document_id)

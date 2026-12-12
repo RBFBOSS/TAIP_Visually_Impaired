@@ -80,7 +80,6 @@ export default function SignInPage() {
       setProblems([{ fieldId: 'email', message: result.message }])
       return
     }
-<<<<<<< HEAD:frontend/src/pages/SignInPage.tsx
     const nextRoute =
       result.session.role === 'admin'
         ? '/admin'
@@ -88,10 +87,7 @@ export default function SignInPage() {
           ? '/validator'
           : '/documents?signed-in=1'
     navigate(nextRoute)
-=======
-    navigate(result.session.role === 'admin' ? '/admin' : '/documents?signed-in=1')
->>>>>>> 5dd1b4b (Refactored frontend and made the pdf file visible in the lesson page + added my AI assistance reports):frontend/src/pages/auth/SignInPage.tsx
-  }
+}
 
   return (
     <>
