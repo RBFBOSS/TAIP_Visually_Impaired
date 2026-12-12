@@ -19,6 +19,7 @@ export interface QuizCard {
   state: "NEW" | "LEARNING" | "REVIEW" | "RELEARNING";
   due_at: string | null;
   review_in_seconds: QuizIntervals;
+  status?: "DRAFT" | "APPROVED" | "REJECTED";
 }
 
 export interface QuizActivity {
@@ -32,6 +33,10 @@ export interface QuizActivity {
 
 export interface QuizNextCard extends QuizActivity {
   card: QuizCard | null;
+  warning?: string | null;
+  warning_audience?: string | null;
+  uses_unvalidated_flashcards?: boolean;
+  card_warning?: string | null;
 }
 
 export interface OpenQuiz {
@@ -53,6 +58,11 @@ export interface QuizProgress {
   learned_cards: number;
   due_cards: number;
   next_due_at: string | null;
+  approved_cards?: number;
+  page_count?: number | null;
+  warning?: string | null;
+  warning_audience?: string | null;
+  uses_unvalidated_flashcards?: boolean;
 }
 
 export type QuizReview = Pick<QuizCard, "flashcard_id" | "state"> & {

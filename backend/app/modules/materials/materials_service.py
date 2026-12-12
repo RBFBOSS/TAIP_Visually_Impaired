@@ -1,13 +1,21 @@
-from typing import List, Optional, Tuple
-from uuid import UUID
+import logging
+from typing import Any, List, Optional, Tuple
+from uuid import UUID, uuid4
 
 from redis.asyncio import Redis
 
 from app.core.aspects.cache import cached, invalidate
 from app.core.config import settings
-from app.models.enums import ApprovalStatus, UserRole
+from app.models.enums import ApprovalStatus, ProcessingStatus, UserRole
 from app.modules.materials.exceptions import FlashcardNotFoundError
 from app.modules.materials.materials_repository import StudyMaterialRepository
+
+logger = logging.getLogger(__name__)
+
+
+def should_regenerate_flashcards(total_cards: int, rejected_count: int) -> bool:
+    """Return True when strictly more than 50% of flashcards are rejected."""
+    return total_cards > 0 and rejected_count * 2 > total_cards
 
 
 class FlashcardValidationForbiddenError(Exception):
@@ -15,6 +23,14 @@ class FlashcardValidationForbiddenError(Exception):
 
 
 class FlashcardValidationStatusError(Exception):
+    pass
+
+
+class RegenerationNotEligibleError(Exception):
+    pass
+
+
+class RegenerationUnavailableError(Exception):
     pass
 
 
@@ -90,3 +106,55 @@ class MaterialsService:
         if flashcard is None:
             raise FlashcardNotFoundError("Flashcard not found.")
         return flashcard
+
+    async def request_regeneration(
+        self,
+        document_id: UUID,
+        triggered_by_user_id: UUID,
+        job_queue: Any | None,
+    ) -> str:
+        """Enqueue AI regeneration preserving approved cards when > 50% are rejected."""
+        total_cards, rejected_count = self.repository.count_flashcard_statuses(document_id)
+        if not should_regenerate_flashcards(total_cards, rejected_count):
+            raise RegenerationNotEligibleError(
+                "Regeneration requires strictly more than 50% of flashcards to be rejected."
+            )
+
+        if job_queue is None:
+            raise RegenerationUnavailableError("Background regeneration queue is unavailable.")
+
+        if not self.repository.mark_document_queued_for_regeneration(document_id):
+            raise RegenerationNotEligibleError(
+                "Document is already regenerating or has no extracted text."
+            )
+
+        job_id = f"regen:{document_id}:{uuid4().hex[:8]}"
+        try:
+            await job_queue.enqueue(
+                "generate_study_material_task",
+                str(document_id),
+                str(triggered_by_user_id),
+                None,
+                None,
+                True,
+                True,
+                job_id=job_id,
+            )
+        except Exception as exc:
+            logger.exception(
+                "Failed to enqueue regeneration job for document %s; reverting status.",
+                document_id,
+            )
+            self.repository.reset_document_status(document_id, ProcessingStatus.COMPLETED)
+            raise RegenerationUnavailableError(
+                "Could not enqueue AI regeneration job."
+            ) from exc
+
+        logger.info(
+            "Enqueued validator regeneration for document %s (%s/%s rejected, job_id=%s).",
+            document_id,
+            rejected_count,
+            total_cards,
+            job_id,
+        )
+        return job_id

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import {
   fetchValidatorDocumentDetail,
+  regenerateDocumentFlashcards,
   validateFlashcardStatus,
   type FlashcardStatus,
   type ValidatorDocumentDetail,
@@ -27,26 +28,25 @@ function statusBadge(status: FlashcardStatus): { label: string; className: strin
 
 function computeLocalPolicy(
   flashcards: ValidatorFlashcard[],
-  pageCount: number | null,
 ): {
   approved: number
   rejected: number
   draft: number
-  recommended: number
+  total: number
   alertClass: string
   message: string
 } {
   const approved = flashcards.filter((c) => c.status === 'APPROVED').length
   const rejected = flashcards.filter((c) => c.status === 'REJECTED').length
   const draft = flashcards.filter((c) => c.status === 'DRAFT').length
-  const recommended = (pageCount ?? 0) * 2
+  const total = flashcards.length
 
-  if (flashcards.length === 0) {
+  if (total === 0) {
     return {
       approved,
       rejected,
       draft,
-      recommended,
+      total,
       alertClass: 'v-alert--warning',
       message: 'No flashcards have been generated for this document yet.',
     }
@@ -56,29 +56,32 @@ function computeLocalPolicy(
       approved,
       rejected,
       draft,
-      recommended,
+      total,
       alertClass: 'v-alert--warning',
       message:
-        '0 positively validated flashcards. Students currently see a warning that they will be tested with unvalidated flashcards.',
+        '0 flashcards approved yet. Students currently see a warning that they will be tested with unvalidated flashcards.',
     }
   }
-  if (pageCount != null && approved < recommended) {
+  if (approved < total) {
     return {
       approved,
       rejected,
       draft,
-      recommended,
-      alertClass: 'v-alert--warning',
-      message: `${approved} of ${recommended} recommended flashcards validated (2 per page for ${pageCount} pages). Students currently see an insufficient-validation warning.`,
+      total,
+      alertClass: draft > 0 ? 'v-alert--info' : 'v-alert--warning',
+      message:
+        draft > 0
+          ? `${approved} of ${total} flashcards approved (${draft} still awaiting review).`
+          : `${approved} of ${total} flashcards approved (${rejected} rejected).`,
     }
   }
   return {
     approved,
     rejected,
     draft,
-    recommended,
+    total,
     alertClass: 'v-alert--success',
-    message: `Validation target met (${approved}${recommended > 0 ? ` / ${recommended}` : ''} approved). Students are tested only with validated flashcards and see no warnings.`,
+    message: `All ${total} flashcards are approved.`,
   }
 }
 
@@ -91,8 +94,12 @@ export default function ValidatorDocumentPage() {
   const [filter, setFilter] = useState<'ALL' | FlashcardStatus>('ALL')
   const [search, setSearch] = useState('')
   const [updatingCardId, setUpdatingCardId] = useState<string | null>(null)
+  const [requestingRegen, setRequestingRegen] = useState(false)
+  const [regeneratedBanner, setRegeneratedBanner] = useState(false)
 
   usePageTitle(detail ? `Review: ${detail.title} – EVIS Validator` : 'Review Document – EVIS')
+
+  const isRegenerating = detail?.status === 'QUEUED' || detail?.status === 'PROCESSING'
 
   const loadDetail = useCallback(
     async (signal?: AbortSignal) => {
@@ -135,6 +142,47 @@ export default function ValidatorDocumentPage() {
     return () => controller.abort()
   }, [documentId])
 
+  useEffect(() => {
+    if (!documentId || !isRegenerating) return
+    const controller = new AbortController()
+    const timer = window.setInterval(() => {
+      void fetchValidatorDocumentDetail(documentId, controller.signal)
+        .then((data) => {
+          if (controller.signal.aborted) return
+          setDetail(data)
+          if (data.status === 'COMPLETED') {
+            setRegeneratedBanner(true)
+            setFilter('ALL')
+          } else if (data.status === 'FAILED') {
+            setError('AI flashcard regeneration failed for this document.')
+          }
+        })
+        .catch(() => {
+          // Keep polling on transient errors
+        })
+    }, 2500)
+
+    return () => {
+      window.clearInterval(timer)
+      controller.abort()
+    }
+  }, [documentId, isRegenerating])
+
+  async function handleRegenerate() {
+    if (!detail || requestingRegen || isRegenerating) return
+    setRequestingRegen(true)
+    setError('')
+    setRegeneratedBanner(false)
+    try {
+      await regenerateDocumentFlashcards(detail.id)
+      setDetail((prev) => (prev ? { ...prev, status: 'QUEUED' } : prev))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to start AI regeneration.')
+    } finally {
+      setRequestingRegen(false)
+    }
+  }
+
   function handleRefresh() {
     setLoading(true)
     setError('')
@@ -142,9 +190,10 @@ export default function ValidatorDocumentPage() {
   }
 
   async function handleValidate(card: ValidatorFlashcard, nextStatus: 'APPROVED' | 'REJECTED') {
-    if (!detail || updatingCardId || card.status === nextStatus) return
+    if (!detail || updatingCardId || isRegenerating || card.status === nextStatus) return
     setUpdatingCardId(card.id)
     setError('')
+    setRegeneratedBanner(false)
     try {
       const updated = await validateFlashcardStatus(detail.id, card.id, nextStatus)
       setDetail((prev) => {
@@ -195,7 +244,9 @@ export default function ValidatorDocumentPage() {
     )
   }
 
-  const policy = computeLocalPolicy(detail.flashcards, detail.page_count)
+  const policy = computeLocalPolicy(detail.flashcards)
+  const canRegenerate =
+    detail.flashcards.length > 0 && policy.rejected * 2 > detail.flashcards.length
   const query = search.trim().toLowerCase()
   const visibleFlashcards = detail.flashcards.filter((card) => {
     if (filter !== 'ALL' && card.status !== filter) return false
@@ -229,6 +280,35 @@ export default function ValidatorDocumentPage() {
         </div>
       )}
 
+      {canRegenerate && !isRegenerating && (
+        <div className="v-alert v-alert--warning v-regen-banner" role="status">
+          <div>
+            <strong>
+              More than 50% of flashcards are rejected ({policy.rejected} of{' '}
+              {detail.flashcards.length}).
+            </strong>{' '}
+            {policy.approved > 0
+              ? `Regenerate the non-approved flashcards with AI — your ${policy.approved} approved card${policy.approved === 1 ? '' : 's'} will be kept.`
+              : 'Regenerate a fresh set of flashcards with AI and reset their status to Unvalidated.'}
+          </div>
+          <button
+            type="button"
+            className="v-btn v-btn--primary"
+            disabled={requestingRegen}
+            onClick={() => void handleRegenerate()}
+          >
+            {requestingRegen ? 'Starting…' : 'Regenerate flashcards with AI'}
+          </button>
+        </div>
+      )}
+
+      {regeneratedBanner && !isRegenerating && (
+        <div className="v-alert v-alert--success" role="status">
+          AI finished regenerating the flashcards. Approved cards were kept, and the new cards are
+          marked as Unvalidated for review.
+        </div>
+      )}
+
       <div className={`v-alert ${policy.alertClass}`} role="status">
         {policy.message}
       </div>
@@ -241,17 +321,15 @@ export default function ValidatorDocumentPage() {
               <div className="v-progress__bar">
                 <div
                   className={`v-progress__fill${
-                    policy.recommended > 0 && policy.approved >= policy.recommended
+                    policy.total > 0 && policy.approved >= policy.total
                       ? ' is-complete'
                       : ''
                   }`}
                   style={{
                     width: `${
-                      policy.recommended > 0
-                        ? Math.min(100, Math.round((policy.approved / policy.recommended) * 100))
-                        : policy.approved > 0
-                          ? 100
-                          : 0
+                      policy.total > 0
+                        ? Math.min(100, Math.round((policy.approved / policy.total) * 100))
+                        : 0
                     }%`,
                   }}
                 />
@@ -259,7 +337,7 @@ export default function ValidatorDocumentPage() {
               <div className="v-progress__meta">
                 <span>
                   <strong>{policy.approved}</strong>
-                  {policy.recommended > 0 ? ` / ${policy.recommended}` : ''} approved
+                  {policy.total > 0 ? ` / ${policy.total}` : ''} approved
                 </span>
               </div>
             </div>
@@ -268,6 +346,12 @@ export default function ValidatorDocumentPage() {
               <span className="v-badge v-badge--rejected">{policy.rejected} Rejected</span>
               <span className="v-badge v-badge--draft">{policy.draft} Unvalidated</span>
             </div>
+            {detail.flashcards.length > 0 && (
+              <p className="v-subtitle" style={{ marginTop: '10px', fontSize: '12px' }}>
+                {Math.round((policy.rejected / detail.flashcards.length) * 100)}% rejected ·
+                regeneration enabled above 50%
+              </p>
+            )}
           </div>
 
           <div className="v-panel">
@@ -320,7 +404,17 @@ export default function ValidatorDocumentPage() {
         </aside>
 
         <section aria-label="Flashcards to validate">
-          {visibleFlashcards.length === 0 ? (
+          {isRegenerating ? (
+            <div className="v-panel v-loading-panel" role="status" aria-live="polite">
+              <div className="v-spinner" aria-hidden="true" />
+              <div className="v-loading-panel__title">Regenerating flashcards with AI…</div>
+              <p className="v-loading-panel__hint">
+                {policy.approved > 0
+                  ? `Keeping your ${policy.approved} approved flashcard${policy.approved === 1 ? '' : 's'} and generating fresh replacements for the rest. This page will update automatically when ready.`
+                  : 'Generating a new set of flashcards and resetting their status to Unvalidated. This page will update automatically when ready.'}
+              </p>
+            </div>
+          ) : visibleFlashcards.length === 0 ? (
             <div className="v-panel v-empty">
               No flashcards match the selected filter.
             </div>
@@ -377,7 +471,7 @@ export default function ValidatorDocumentPage() {
                         <button
                           type="button"
                           className={`v-btn v-btn--approve${card.status === 'APPROVED' ? ' is-active' : ''}`}
-                          disabled={isUpdating || card.status === 'APPROVED'}
+                          disabled={isUpdating || isRegenerating || card.status === 'APPROVED'}
                           onClick={() => void handleValidate(card, 'APPROVED')}
                         >
                           {card.status === 'APPROVED' ? 'Approved' : 'Approve'}
@@ -385,7 +479,7 @@ export default function ValidatorDocumentPage() {
                         <button
                           type="button"
                           className={`v-btn v-btn--reject${card.status === 'REJECTED' ? ' is-active' : ''}`}
-                          disabled={isUpdating || card.status === 'REJECTED'}
+                          disabled={isUpdating || isRegenerating || card.status === 'REJECTED'}
                           onClick={() => void handleValidate(card, 'REJECTED')}
                         >
                           {card.status === 'REJECTED' ? 'Rejected' : 'Reject'}

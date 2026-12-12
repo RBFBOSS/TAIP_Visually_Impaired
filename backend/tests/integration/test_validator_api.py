@@ -10,10 +10,11 @@ from sqlalchemy.orm import Session
 from app.app import app
 from app.database.connection import engine
 from app.database.session import get_db
-from app.models import Document, Flashcard
+from app.models import Citation, Document, Flashcard
 from app.models.enums import ApprovalStatus, MentorshipStatus, ProcessingStatus
 from app.models.users import StudentValidator
 from app.modules.admin.auth import CurrentUser, get_current_user
+from app.modules.materials.materials_repository import StudyMaterialRepository
 
 
 @dataclass
@@ -62,6 +63,7 @@ def data(connection):
             title="Accessible Biology",
             filename="biology.pdf",
             page_count=1,
+            text="--- Page 1 ---\nCells are the basic structural and functional units of life.",
             status=ProcessingStatus.COMPLETED,
         )
         db.add(doc)
@@ -166,3 +168,85 @@ def test_validator_can_assign_and_unassign_student_in_db(client, connection, dat
 
     unassign_res = client.delete(f"/validator/students/{data.student_id}/assign")
     assert unassign_res.status_code == 204
+
+
+def test_manual_regenerate_requires_over_50_percent_rejected_and_preserves_approved(
+    client, connection, data
+):
+    class RecordingJobQueue:
+        def __init__(self):
+            self.calls = []
+
+        async def enqueue(self, func_name, *args, job_id=None):
+            self.calls.append((func_name, args, job_id))
+            return job_id
+
+    queue = RecordingJobQueue()
+    previous_queue = getattr(app.state, "job_queue", None)
+    app.state.job_queue = queue
+    try:
+        # 1 of 2 rejected = 50% (NOT strictly > 50%) -> manual regenerate returns 409.
+        assert client.patch(
+            f"/validator/documents/{data.document.id}/flashcards/{data.draft_card.id}",
+            json={"status": "REJECTED"},
+        ).status_code == 200
+        too_early = client.post(f"/validator/documents/{data.document.id}/regenerate")
+        assert too_early.status_code == 409
+        assert queue.calls == []
+
+        # 2 of 2 rejected = 100% (> 50%) -> manual regenerate returns 202 and enqueues job.
+        assert client.patch(
+            f"/validator/documents/{data.document.id}/flashcards/{data.second_draft_card.id}",
+            json={"status": "REJECTED"},
+        ).status_code == 200
+        regen = client.post(f"/validator/documents/{data.document.id}/regenerate")
+        assert regen.status_code == 202
+        payload = regen.json()
+        assert payload["status"] == "QUEUED"
+        assert payload["job_id"].startswith(f"regen:{data.document.id}:")
+        assert len(queue.calls) == 1
+        func_name, args, job_id = queue.calls[0]
+        assert func_name == "generate_study_material_task"
+        assert args == (str(data.document.id), str(data.validator_id), None, None, True, True)
+        assert job_id == payload["job_id"]
+
+        detail = client.get(f"/validator/documents/{data.document.id}").json()
+        assert detail["status"] == "QUEUED"
+    finally:
+        app.state.job_queue = previous_queue
+
+
+def test_save_study_material_preserve_approved_keeps_approved_and_resets_rejected(connection, data):
+    with db_session(connection) as db:
+        repo = StudyMaterialRepository(db)
+        repo.update_flashcard_validation(
+            data.document.id, data.draft_card.id, ApprovalStatus.APPROVED, data.validator_id
+        )
+        repo.update_flashcard_validation(
+            data.document.id, data.second_draft_card.id, ApprovalStatus.REJECTED, data.validator_id
+        )
+
+        replacement_cards = [
+            Flashcard(document_id=data.document.id, question="Q1?", answer="Dup of approved."),
+            Flashcard(document_id=data.document.id, question="New Q3?", answer="New A3."),
+            Flashcard(document_id=data.document.id, question="New Q4?", answer="New A4."),
+        ]
+        repo.save_study_material(
+            data.document.id,
+            "Updated summary",
+            Citation(page_number=1, source_excerpt="Cells are basic units."),
+            replacement_cards,
+            preserve_approved=True,
+        )
+
+        saved = repo.find_flashcards(data.document.id)
+        assert len(saved) == 2
+        approved = [c for c in saved if c.status == ApprovalStatus.APPROVED]
+        drafts = [c for c in saved if c.status == ApprovalStatus.DRAFT]
+        assert len(approved) == 1
+        assert approved[0].id == data.draft_card.id
+        assert approved[0].validated_by == data.validator_id
+        assert len(drafts) == 1
+        assert drafts[0].question == "New Q3?"
+        assert drafts[0].validated_by is None
+        assert drafts[0].validated_at is None

@@ -2,13 +2,15 @@ from datetime import UTC, datetime
 from typing import List, Optional, Tuple
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.models.enums import ApprovalStatus, ProcessingStatus
 from app.models.learning import Citation, Flashcard
 from app.models.documents import Document as DocumentORM, DocumentProcessingSummary as SummaryORM
 from app.models.learning import Citation as CitationORM
 from app.models.learning import Flashcard as FlashcardORM
+from app.models.reviews import ReviewLog as ReviewLogORM
 
 
 class StudyMaterialRepository:
@@ -23,9 +25,51 @@ class StudyMaterialRepository:
         summary: str,
         summary_citation: Citation,
         flashcards: List[Flashcard],
+        *,
+        preserve_approved: bool = False,
     ) -> None:
-        """Updates study material without deleting flashcards referenced by review logs."""
-        from app.models.reviews import ReviewLog as ReviewLogORM
+        """Updates study material for one document in a single transaction."""
+        if preserve_approved:
+            approved_cards = self.db.scalars(
+                select(FlashcardORM).where(
+                    FlashcardORM.document_id == document_id,
+                    FlashcardORM.status == ApprovalStatus.APPROVED,
+                )
+            ).all()
+            non_approved_ids = list(
+                self.db.scalars(
+                    select(FlashcardORM.id).where(
+                        FlashcardORM.document_id == document_id,
+                        FlashcardORM.status != ApprovalStatus.APPROVED,
+                    )
+                ).all()
+            )
+            if non_approved_ids:
+                self.db.execute(
+                    delete(ReviewLogORM).where(ReviewLogORM.flashcard_id.in_(non_approved_ids))
+                )
+                self.db.execute(
+                    delete(FlashcardORM).where(FlashcardORM.id.in_(non_approved_ids))
+                )
+            approved_questions = {
+                card.question.strip().lower() for card in approved_cards if card.question
+            }
+            unique_new = [
+                card
+                for card in flashcards
+                if card.question.strip().lower() not in approved_questions
+            ]
+            pool = unique_new if unique_new else flashcards
+            slots_to_fill = len(non_approved_ids) if non_approved_ids else len(pool)
+            cards_to_insert = pool[:slots_to_fill]
+
+            self._save_summary(document_id, summary, summary_citation)
+            if cards_to_insert:
+                self.db.add_all(
+                    [self._flashcard_to_orm(flashcard) for flashcard in cards_to_insert]
+                )
+            self.db.commit()
+            return
 
         referenced_flashcard_ids = select(ReviewLogORM.flashcard_id).where(
             ReviewLogORM.flashcard_id.is_not(None)
@@ -108,6 +152,9 @@ class StudyMaterialRepository:
             document_id=flashcard.document_id,
             question=flashcard.question,
             answer=flashcard.answer,
+            status=ApprovalStatus.DRAFT,
+            validated_by=None,
+            validated_at=None,
             citations=[
                 CitationORM(
                     id=citation.id,
@@ -173,3 +220,39 @@ class StudyMaterialRepository:
 
     def find_flashcards_by_document_id(self, document_id: UUID) -> List[Flashcard]:
         return self.find_flashcards(document_id)
+
+    def count_flashcard_statuses(self, document_id: UUID) -> Tuple[int, int]:
+        """Return (total_flashcards, rejected_flashcards) for a document."""
+        rows = self.db.execute(
+            select(FlashcardORM.status, func.count())
+            .where(FlashcardORM.document_id == document_id)
+            .group_by(FlashcardORM.status)
+        ).all()
+        total = 0
+        rejected = 0
+        for card_status, count in rows:
+            count_int = int(count)
+            total += count_int
+            if card_status == ApprovalStatus.REJECTED:
+                rejected += count_int
+        return total, rejected
+
+    def mark_document_queued_for_regeneration(self, document_id: UUID) -> bool:
+        """Mark document as QUEUED if it has extracted text and is not already regenerating."""
+        document = self.db.get(DocumentORM, document_id)
+        if document is None:
+            return False
+        if not (document.text and document.text.strip()):
+            return False
+        if document.status in (ProcessingStatus.QUEUED, ProcessingStatus.PROCESSING):
+            return False
+        document.status = ProcessingStatus.QUEUED
+        self.db.commit()
+        return True
+
+    def reset_document_status(self, document_id: UUID, status: ProcessingStatus) -> None:
+        document = self.db.get(DocumentORM, document_id)
+        if document is None:
+            return
+        document.status = status
+        self.db.commit()

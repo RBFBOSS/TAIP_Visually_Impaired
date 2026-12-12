@@ -87,7 +87,7 @@ export default function SignInPage() {
           ? '/validator'
           : '/documents?signed-in=1'
     navigate(nextRoute)
-}
+  }
 
   return (
     <>

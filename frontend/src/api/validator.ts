@@ -102,6 +102,23 @@ export function validateFlashcardStatus(
   )
 }
 
+export interface ValidatorRegenerateResponse {
+  document_id: string
+  job_id: string
+  status: string
+}
+
+export function regenerateDocumentFlashcards(
+  documentId: string,
+): Promise<ValidatorRegenerateResponse> {
+  return apiRequest<ValidatorRegenerateResponse>(
+    `/validator/documents/${documentId}/regenerate`,
+    {
+      method: 'POST',
+    },
+  )
+}
+
 export function fetchValidatorStudents(signal?: AbortSignal): Promise<ValidatorStudent[]> {
   return apiRequest<ValidatorStudent[]>('/validator/students', { signal })
 }

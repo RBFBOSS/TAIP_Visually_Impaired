@@ -12,6 +12,7 @@ from app.modules.validator.routes import (
     get_document_detail,
     get_overview,
     list_documents,
+    regenerate_document_flashcards,
     require_validator,
     validate_document_flashcard,
 )
@@ -115,6 +116,9 @@ class FakeMaterialsService:
             citations=[],
         )
 
+    async def request_regeneration(self, document_id, triggered_by_user_id, job_queue):
+        return f"regen:{document_id}:deadbeef"
+
 
 @pytest.mark.parametrize("role", ["student", "admin"])
 def test_require_validator_rejects_non_validators(role):
@@ -148,3 +152,16 @@ def test_validator_routes_return_expected_payloads():
         )
     )
     assert patched.status == "APPROVED"
+
+    fake_request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(job_queue=None)))
+    regen_res = _run_sync(
+        regenerate_document_flashcards(
+            document_id=doc_id,
+            request=fake_request,
+            validator=validator,
+            materials_service=materials_service,
+        )
+    )
+    assert regen_res.document_id == doc_id
+    assert regen_res.job_id == f"regen:{doc_id}:deadbeef"
+    assert regen_res.status == ProcessingStatus.QUEUED

@@ -59,6 +59,7 @@ class GenerationService:
         start_page: int | None = None,
         end_page: int | None = None,
         force_regenerate: bool = False,
+        preserve_approved: bool = False,
     ) -> Document:
         from_page = start_page if start_page is not None else 1
         return await self.generate_study_material(
@@ -66,6 +67,7 @@ class GenerationService:
             from_page=from_page,
             to_page=end_page,
             force_regenerate=force_regenerate,
+            preserve_approved=preserve_approved,
         )
 
     async def generate_study_material(
@@ -74,6 +76,7 @@ class GenerationService:
         from_page: int = 1,
         to_page: Optional[int] = None,
         force_regenerate: bool = False,
+        preserve_approved: bool = False,
     ) -> Document:
         document = self._load_document(document_id)
         resolved_start, resolved_end, source_text = self._select_source_text(
@@ -148,6 +151,7 @@ class GenerationService:
             document.summary,
             document.summary_citation,
             flashcards,
+            preserve_approved=preserve_approved,
         )
         self.document_repository.commit()
         return document

@@ -4,13 +4,16 @@ from uuid import uuid4
 
 import pytest
 
-from app.models.enums import ApprovalStatus, UserRole
+from app.models.enums import ApprovalStatus, ProcessingStatus, UserRole
 from app.modules.fsrs.quiz_service import study_set_policy
 from app.modules.materials.exceptions import FlashcardNotFoundError
 from app.modules.materials.materials_service import (
     FlashcardValidationForbiddenError,
     FlashcardValidationStatusError,
     MaterialsService,
+    RegenerationNotEligibleError,
+    RegenerationUnavailableError,
+    should_regenerate_flashcards,
 )
 from app.modules.validator.service import compute_validation_state
 
@@ -24,11 +27,16 @@ def _run_sync(coro):
 
 
 class FakeStudyMaterialRepository:
-    def __init__(self):
+    def __init__(self, *, total_cards: int = 0, rejected_count: int = 0, can_queue: bool = True):
         self.flashcard = None
         self.saved_status = None
         self.saved_validator_id = None
         self.saved_validated_at = None
+        self.total_cards = total_cards
+        self.rejected_count = rejected_count
+        self.can_queue = can_queue
+        self.queued_document_ids = []
+        self.reset_statuses = []
 
     def update_flashcard_validation(self, document_id, flashcard_id, status, validator_id):
         if self.flashcard is None or self.flashcard.id != flashcard_id:
@@ -42,6 +50,30 @@ class FakeStudyMaterialRepository:
         self.flashcard.validated_by = validator_id
         self.flashcard.validated_at = self.saved_validated_at
         return self.flashcard
+
+    def count_flashcard_statuses(self, document_id):
+        return self.total_cards, self.rejected_count
+
+    def mark_document_queued_for_regeneration(self, document_id):
+        if not self.can_queue:
+            return False
+        self.queued_document_ids.append(document_id)
+        return True
+
+    def reset_document_status(self, document_id, status):
+        self.reset_statuses.append((document_id, status))
+
+
+class FakeJobQueue:
+    def __init__(self, *, should_fail: bool = False):
+        self.should_fail = should_fail
+        self.enqueued = []
+
+    async def enqueue(self, func_name, *args, job_id=None):
+        if self.should_fail:
+            raise RuntimeError("Redis unavailable")
+        self.enqueued.append((func_name, args, job_id))
+        return job_id
 
 
 def test_validator_can_approve_or_reject_flashcard_and_is_recorded():
@@ -162,3 +194,78 @@ def test_compute_validation_state_reflects_all_four_states():
     validated_state, validated_warning = compute_validation_state(6, 6, 3)
     assert validated_state == "VALIDATED"
     assert validated_warning is None
+
+
+@pytest.mark.parametrize(
+    ("total", "rejected", "expected"),
+    [
+        (0, 0, False),
+        (1, 0, False),
+        (1, 1, True),
+        (2, 1, False),
+        (2, 2, True),
+        (4, 2, False),
+        (4, 3, True),
+        (5, 2, False),
+        (5, 3, True),
+    ],
+)
+def test_should_regenerate_flashcards_threshold(total, rejected, expected):
+    assert should_regenerate_flashcards(total, rejected) is expected
+
+
+def test_request_regeneration_enqueues_force_regenerate_preserving_approved():
+    repo = FakeStudyMaterialRepository(total_cards=5, rejected_count=3)
+    queue = FakeJobQueue()
+    service = MaterialsService(repo)
+    doc_id, validator_id = uuid4(), uuid4()
+
+    job_id = _run_sync(service.request_regeneration(doc_id, validator_id, queue))
+
+    assert job_id.startswith(f"regen:{doc_id}:")
+    assert repo.queued_document_ids == [doc_id]
+    assert len(queue.enqueued) == 1
+    func_name, args, enqueued_job_id = queue.enqueued[0]
+    assert func_name == "generate_study_material_task"
+    assert args == (str(doc_id), str(validator_id), None, None, True, True)
+    assert enqueued_job_id == job_id
+
+
+def test_request_regeneration_rejects_at_or_below_50_percent():
+    repo = FakeStudyMaterialRepository(total_cards=4, rejected_count=2)
+    queue = FakeJobQueue()
+    service = MaterialsService(repo)
+
+    with pytest.raises(RegenerationNotEligibleError):
+        _run_sync(service.request_regeneration(uuid4(), uuid4(), queue))
+
+    assert repo.queued_document_ids == []
+    assert queue.enqueued == []
+
+
+def test_request_regeneration_reverts_status_if_enqueue_fails():
+    repo = FakeStudyMaterialRepository(total_cards=3, rejected_count=2)
+    queue = FakeJobQueue(should_fail=True)
+    service = MaterialsService(repo)
+    doc_id = uuid4()
+
+    with pytest.raises(RegenerationUnavailableError):
+        _run_sync(service.request_regeneration(doc_id, uuid4(), queue))
+
+    assert repo.reset_statuses == [(doc_id, ProcessingStatus.COMPLETED)]
+
+
+def test_request_regeneration_errors_when_already_queued_or_no_queue():
+    doc_id, validator_id = uuid4(), uuid4()
+
+    repo_already_queued = FakeStudyMaterialRepository(total_cards=3, rejected_count=2, can_queue=False)
+    queue = FakeJobQueue()
+    with pytest.raises(RegenerationNotEligibleError):
+        _run_sync(
+            MaterialsService(repo_already_queued).request_regeneration(doc_id, validator_id, queue)
+        )
+    assert queue.enqueued == []
+
+    repo_ok = FakeStudyMaterialRepository(total_cards=3, rejected_count=2, can_queue=True)
+    with pytest.raises(RegenerationUnavailableError):
+        _run_sync(MaterialsService(repo_ok).request_regeneration(doc_id, validator_id, None))

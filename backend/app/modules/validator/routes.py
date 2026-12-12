@@ -1,10 +1,10 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.models.enums import ApprovalStatus
+from app.models.enums import ApprovalStatus, ProcessingStatus
 from app.modules.admin.auth import CurrentUser, get_current_user
 from app.modules.generation.schemas import FlashcardResponse, FlashcardValidationRequest
 from app.modules.materials.dependencies import get_materials_service
@@ -13,11 +13,14 @@ from app.modules.materials.materials_service import (
     FlashcardValidationForbiddenError,
     FlashcardValidationStatusError,
     MaterialsService,
+    RegenerationNotEligibleError,
+    RegenerationUnavailableError,
 )
 from app.modules.validator.schemas import (
     ValidatorDashboardOverview,
     ValidatorDocumentDetail,
     ValidatorDocumentSummary,
+    ValidatorRegenerateResponse,
     ValidatorStudentItem,
 )
 from app.modules.validator.service import (
@@ -99,6 +102,35 @@ async def validate_document_flashcard(
     except FlashcardNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return FlashcardResponse.from_domain(flashcard)
+
+
+@router.post(
+    "/documents/{document_id}/regenerate",
+    response_model=ValidatorRegenerateResponse,
+    status_code=202,
+)
+async def regenerate_document_flashcards(
+    document_id: UUID,
+    request: Request,
+    validator: CurrentUser = Depends(require_validator),
+    materials_service: MaterialsService = Depends(get_materials_service),
+):
+    job_queue = getattr(request.app.state, "job_queue", None)
+    try:
+        job_id = await materials_service.request_regeneration(
+            document_id=document_id,
+            triggered_by_user_id=validator.id,
+            job_queue=job_queue,
+        )
+    except RegenerationNotEligibleError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except RegenerationUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return ValidatorRegenerateResponse(
+        document_id=document_id,
+        job_id=job_id,
+        status=ProcessingStatus.QUEUED,
+    )
 
 
 @router.get("/students", response_model=list[ValidatorStudentItem])

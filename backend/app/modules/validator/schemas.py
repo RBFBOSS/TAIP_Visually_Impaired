@@ -75,3 +75,9 @@ class ValidatorDashboardOverview(BaseModel):
     approved_flashcards: int
     rejected_flashcards: int
     assigned_students: int
+
+
+class ValidatorRegenerateResponse(BaseModel):
+    document_id: UUID
+    job_id: str
+    status: ProcessingStatus

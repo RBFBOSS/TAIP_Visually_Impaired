@@ -5,11 +5,21 @@ export interface SummaryResponse {
   summary: string;
 }
 
+export interface FlashcardCitation {
+  id: string;
+  page_number: number | null;
+  source_excerpt: string;
+}
+
 export interface FlashcardResponse {
   id: string;
   document_id: string;
   question: string;
   answer: string;
+  status?: "DRAFT" | "APPROVED" | "REJECTED";
+  validated_by?: string | null;
+  validated_at?: string | null;
+  citations?: FlashcardCitation[];
 }
 
 export async function fetchLessonSummary(

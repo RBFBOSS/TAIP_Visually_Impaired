@@ -264,13 +264,11 @@ export default function ValidatorDashboardPage() {
                 </thead>
                 <tbody>
                   {filteredDocs.map((doc) => {
-                    const target = doc.recommended_approved_count
+                    const total = doc.total_flashcards
                     const pct =
-                      target > 0
-                        ? Math.min(100, Math.round((doc.approved_count / target) * 100))
-                        : doc.approved_count > 0
-                          ? 100
-                          : 0
+                      total > 0
+                        ? Math.min(100, Math.round((doc.approved_count / total) * 100))
+                        : 0
                     const badge = describeValidationState(doc.validation_state)
 
                     return (
@@ -293,14 +291,14 @@ export default function ValidatorDashboardPage() {
                           <div className="v-progress">
                             <div className="v-progress__bar">
                               <div
-                                className={`v-progress__fill${doc.validation_state === 'VALIDATED' ? ' is-complete' : ''}`}
+                                className={`v-progress__fill${total > 0 && doc.approved_count >= total ? ' is-complete' : ''}`}
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
                             <div className="v-progress__meta">
                               <span>
                                 <strong>{doc.approved_count}</strong>
-                                {target > 0 ? ` / ${target}` : ''} approved
+                                {total > 0 ? ` / ${total}` : ''} approved
                               </span>
                               <span>· {doc.draft_count} pending</span>
                               <span>· {doc.rejected_count} rejected</span>
