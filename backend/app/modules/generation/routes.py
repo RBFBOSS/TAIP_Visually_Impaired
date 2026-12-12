@@ -7,9 +7,8 @@ from app.core.jobs import JobQueue
 from app.models.enums import ProcessingStatus
 from app.modules.documents.dependencies import CurrentUser, get_current_user
 from app.modules.documents.document_service import DocumentService
-from app.modules.generation.exceptions import DocumentNotFoundError
 from app.modules.generation.dependencies import get_document_service
-from app.modules.generation.exceptions import PageSelectionError
+from app.modules.generation.exceptions import DocumentNotFoundError, PageSelectionError
 from app.modules.generation.schemas import GenerationEnqueueResponse
 
 router = APIRouter(
@@ -54,13 +53,13 @@ async def enqueue_study_material_generation(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
 
-    if not document.pages:
+    if not (document.text and document.text.strip()):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Document '{document.filename}' has no extracted text to generate from.",
         )
 
-    page_count = len(document.pages)
+    page_count = document.page_count or 1
     resolved_to_page = to_page if to_page is not None else page_count
     if resolved_to_page < from_page or from_page > page_count or resolved_to_page > page_count:
         raise HTTPException(

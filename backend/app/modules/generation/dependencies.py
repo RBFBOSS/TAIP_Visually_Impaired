@@ -28,8 +28,12 @@ def get_materials_repository(db: Session = Depends(get_db)) -> StudyMaterialRepo
 
 def get_document_service(
     repository: DocumentRepository = Depends(get_document_repository),
+    study_material_repository: StudyMaterialRepository = Depends(get_materials_repository),
 ) -> DocumentService:
-    return DocumentService(repository=repository)
+    return DocumentService(
+        repository=repository,
+        study_material_repository=study_material_repository,
+    )
 
 
 def get_llm_client() -> StudyMaterialGenerator:
