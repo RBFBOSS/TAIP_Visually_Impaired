@@ -399,6 +399,12 @@ a:focus-visible {
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
+/* One button per row, all the same width. */
+.button-group--stacked {
+  flex-direction: column;
+  max-width: 20rem;
+  margin-inline: auto;
+}
 
 .selected-file-status {
   margin-top: 0.75rem;

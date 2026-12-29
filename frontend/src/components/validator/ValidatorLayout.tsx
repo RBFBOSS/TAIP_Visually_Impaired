@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../auth/useAuth'
-import '../pages/validator.css'
+import { useAuth } from '../../auth/useAuth'
+import '../../pages/validator/validator.css'
 
 export default function ValidatorLayout({ children }: { children: ReactNode }) {
   const { session, signOut, busy } = useAuth()

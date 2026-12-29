@@ -10,8 +10,8 @@ import {
   type ValidatorDocumentSummary,
   type ValidatorOverview,
   type ValidatorStudent,
-} from '../api/validator'
-import { usePageTitle } from '../hooks/usePageTitle'
+} from '../../api/validator'
+import { usePageTitle } from '../../hooks/usePageTitle'
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 

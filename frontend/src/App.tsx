@@ -7,13 +7,14 @@ import CreateAccountPage from './pages/auth/CreateAccountPage'
 import DocumentsPage from './pages/student/DocumentsPage'
 import StudyRoomPage from './pages/student/StudyRoomPage'
 import LessonPage from './pages/student/LessonPage'
+import FlashcardsPage from './components/student/FlashcardsPage'
 import QuizPage from './pages/student/QuizPage'
 import NotFoundPage from './pages/general/NotFoundPage'
 import AdminPage from './pages/admin/AdminPage'
 import SignInPage from './pages/auth/SignInPage'
-import ValidatorLayout from './components/ValidatorLayout'
-import ValidatorDashboardPage from './pages/ValidatorDashboardPage'
-import ValidatorDocumentPage from './pages/ValidatorDocumentPage'
+import ValidatorLayout from './components/validator/ValidatorLayout'
+import ValidatorDashboardPage from './pages/validator/ValidatorDashboardPage'
+import ValidatorDocumentPage from './pages/validator/ValidatorDocumentPage'
 
 function roleHome(role: 'student' | 'validator' | 'admin', signedInDestination = '/studyroom'): string {
   if (role === 'admin') return '/admin'
@@ -127,6 +128,10 @@ function App() {
       <Route
         path="/studyroom/:documentId"
         element={<RequireSignedIn><LessonPage /></RequireSignedIn>}
+      />
+      <Route 
+        path="/studyroom/:documentId/flashcards" 
+        element={<FlashcardsPage />} 
       />
       <Route
         path="/studyroom/:documentId/quiz"

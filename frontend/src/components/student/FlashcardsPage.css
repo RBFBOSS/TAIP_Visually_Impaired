@@ -1,0 +1,22 @@
+.flashcards .card__question,
+.flashcards .card__answer-text {
+  font-size: 2rem;
+}
+.flashcards .card__position {
+  display: block;
+  margin-bottom: 1rem;
+}
+.flashcards .button-group {
+  margin-inline: auto;
+  margin-bottom: 2rem;
+}
+.flashcards .button {
+  font-size: 1.5rem;
+  min-height: 4rem;
+}
+@media (max-width: 360px) {
+  .flashcards .card__question,
+  .flashcards .card__answer-text {
+    font-size: 1.5rem;
+  }
+}

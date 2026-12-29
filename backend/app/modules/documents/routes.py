@@ -156,6 +156,25 @@ async def get_document(
     return DocumentDetailResponse.model_validate(document)
 
 
+@router.get("/{document_id}/text")
+async def get_document_text(
+    document_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[DocumentService, Depends(get_document_service)],
+) -> dict[str, str]:
+    try:
+        document = service.load_student_document(
+            student_id=current_user.id,
+            document_id=document_id,
+        )
+    except DocumentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+    return {"text": document.text or ""}
+
+
 @router.get(
     "/{document_id}/status",
     response_model=DocumentStatusResponse,

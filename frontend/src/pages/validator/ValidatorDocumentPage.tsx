@@ -7,8 +7,8 @@ import {
   type FlashcardStatus,
   type ValidatorDocumentDetail,
   type ValidatorFlashcard,
-} from '../api/validator'
-import { usePageTitle } from '../hooks/usePageTitle'
+} from '../../api/validator'
+import { usePageTitle } from '../../hooks/usePageTitle'
 
 const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',

@@ -28,7 +28,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </main>
       <footer className="site-footer">
         <div className="container">
-          <p>EVIS team project.</p>
+          {/* <p>EVIS team project.</p> */}
         </div>
       </footer>
     </>

@@ -71,3 +71,20 @@ export async function fetchDocumentFileUrl(
     });
   }
 }
+
+export async function fetchLessonText(
+  documentId: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  try {
+    const { data } = await apiClient.get<{ text: string }>(
+      `/documents/${documentId}/text`,
+      { signal },
+    );
+    return data.text;
+  } catch (error) {
+    throw new Error(getErrorMessage(error, "Unable to load document text."), {
+      cause: error,
+    });
+  }
+}

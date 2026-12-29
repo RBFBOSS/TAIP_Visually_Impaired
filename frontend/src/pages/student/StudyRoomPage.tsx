@@ -6,18 +6,21 @@ import { type UploadedLessonData } from '../../components/student/PdfUploader'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useRouteFocus } from '../../hooks/useRouteFocus'
 import PdfUploader from '../../components/student/PdfUploader'
+import './StudyRoomPage.css'
+
+const ERROR_VISIBLE_MS = 8000
 
 const uploadedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
-function describeLesson(lesson: DocumentListItem): string {
+function describeLesson(lesson: DocumentListItem): string[] {
   const parts = [
-    `Source file: ${lesson.filename}`,
-    `uploaded ${uploadedDate.format(new Date(lesson.uploaded_at))}`,
+    `File: ${lesson.filename}`,
+    `Added: ${uploadedDate.format(new Date(lesson.uploaded_at))}`,
   ]
   if (lesson.page_count != null) {
-    parts.push(`${lesson.page_count} ${lesson.page_count === 1 ? 'page' : 'pages'}`)
+    parts.push(`Pages: ${lesson.page_count}`)
   }
-  return parts.join(' · ')
+  return parts
 }
 
 export default function StudyRoomPage() {
@@ -31,6 +34,14 @@ export default function StudyRoomPage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
+
+  const [showError, setShowError] = useState(false)
+
+  useEffect(() => {
+    if (!showError) return
+    const timer = window.setTimeout(() => setShowError(false), ERROR_VISIBLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [showError])
 
   useEffect(() => {
     const request = new AbortController()
@@ -47,6 +58,7 @@ export default function StudyRoomPage() {
             error instanceof Error ? error.message : 'Failed to load your lessons.',
           )
           setLoading(false)
+          setShowError(true)
         }
       })
     return () => request.abort()
@@ -73,20 +85,32 @@ export default function StudyRoomPage() {
 
   function handleRetry() {
     setLoadError(null)
+    setShowError(false)
     setLoading(true)
     setReloadCount((count) => count + 1)
   }
 
   return (
-    <>
-      <h1 id="studyroom-heading" tabIndex={-1}>
-        Study Room
-      </h1>
-      <button className="button" onClick={async () => { try { await signOut() } finally { navigate('/sign-in?signed-out=1') } }}>Sign out</button>
-      <p className="hint">
-        Upload a PDF file to create a new lesson, or open one of your existing
-        lessons below.
-      </p>
+    <div className="studyroom">
+      <div className="studyroom__header">
+        <h1 id="studyroom-heading" tabIndex={-1}>
+          Study Room
+        </h1>
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={async () => {
+            try {
+              await signOut()
+            } finally {
+              navigate('/sign-in?signed-out=1')
+            }
+          }}
+        >
+          Sign out
+        </button>
+      </div>
+      <p className="hint">Add a PDF to start a new lesson, or pick up where you left off.</p>
 
       {/* 1. FIRST ELEMENT: Reusable PDF upload component */}
       <PdfUploader
@@ -94,33 +118,36 @@ export default function StudyRoomPage() {
         onUploadSuccess={handleUploadSuccess}
       />
 
-      <hr />
-
       {/* 2. SECOND ELEMENT: All generated lessons */}
       <section
         aria-labelledby="lessons-list-heading"
         className="document-section"
       >
-        <h2 id="lessons-list-heading">Your lessons</h2>
+        <h2 id="lessons-list-heading">My lessons</h2>
 
         {loading ? (
-          <p role="status">Loading your lessons…</p>
+          <p role="status">Getting your lessons ready…</p>
         ) : loadError ? (
-          <div className="error-summary" role="alert">
-            <h2>Unable to load your lessons</h2>
-            <p className="error-message">{loadError}</p>
+          <div>
+            {showError && (
+              <div className="studyroom__error" role="alert">
+                <p>
+                  <strong>We couldn’t load your lessons.</strong>
+                </p>
+                <p>{loadError}</p>
+              </div>
+            )}
             <button
               type="button"
               className="button button--secondary"
               onClick={handleRetry}
             >
-              Try again
+              Reload my lessons
             </button>
           </div>
         ) : lessons.length === 0 ? (
           <p className="hint">
-            You have not created any lessons yet. Use the upload form above to
-            create your first lesson.
+            No lessons yet. Add your first PDF above to get started.
           </p>
         ) : (
           <ul className="document-list">
@@ -131,7 +158,12 @@ export default function StudyRoomPage() {
                     {lesson.title || lesson.filename}
                   </Link>
                 </h3>
-                <p className="hint">{describeLesson(lesson)}</p>
+                {describeLesson(lesson).map((line) => (
+                  <p key={line} className="hint">
+                    {line}
+                  </p>
+                ))}
+                {/* Per-lesson buttons, disabled for now
                 <div className="button-group">
                   <Link
                     to={`/studyroom/${lesson.id}?mode=summary`}
@@ -140,7 +172,7 @@ export default function StudyRoomPage() {
                     Summary
                   </Link>
                   <Link
-                    to={`/studyroom/${lesson.id}?mode=flashcards`}
+                    to={`/studyroom/${lesson.id}/flashcards`}
                     className="button button--secondary"
                   >
                     Flashcards
@@ -153,11 +185,12 @@ export default function StudyRoomPage() {
                     Quiz
                   </Link>
                 </div>
+                */}
               </li>
             ))}
           </ul>
         )}
       </section>
-    </>
+    </div>
   )
 }
