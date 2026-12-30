@@ -7,7 +7,7 @@ import CreateAccountPage from "./pages/auth/CreateAccountPage";
 import DocumentsPage from "./pages/student/DocumentsPage";
 import StudyRoomPage from "./pages/student/StudyRoomPage";
 import LessonPage from "./pages/student/LessonPage";
-import FlashcardsPage from "./components/student/FlashcardsPage";
+import FlashcardsPage from "./pages/student/FlashcardsPage";
 import QuizPage from "./pages/student/QuizPage";
 import NotFoundPage from "./pages/general/NotFoundPage";
 import AdminPage from "./pages/admin/AdminPage";
