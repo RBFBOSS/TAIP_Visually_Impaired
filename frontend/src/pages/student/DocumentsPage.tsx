@@ -296,7 +296,7 @@ export default function DocumentsPage() {
 
         <form onSubmit={handleUploadSubmit} noValidate>
           <div className={`form-group${fileError ? " form-group--error" : ""}`}>
-            <label htmlFor={fileInputId}>PDF file</label>
+            {/* <label htmlFor={fileInputId}>PDF file</label> */}
             <p id={fileHintId} className="hint">
               Select a single PDF file (.pdf), up to 25 MB.
             </p>

@@ -61,7 +61,7 @@ export function LessonPanels({
   if (mode === "file") {
     return (
       <section className="document-section" aria-label="PDF document">
-        <h2>PDF File</h2>
+        {/* <h2>PDF File</h2> */}
         {fileUrl ? (
           <iframe
             src={fileUrl}

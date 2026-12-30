@@ -103,19 +103,6 @@ export default function StudyRoomPage() {
         <h1 id="studyroom-heading" tabIndex={-1}>
           Study Room
         </h1>
-        <button
-          type="button"
-          className="button button--secondary"
-          onClick={async () => {
-            try {
-              await signOut();
-            } finally {
-              navigate("/sign-in?signed-out=1");
-            }
-          }}
-        >
-          Sign out
-        </button>
       </div>
       <p className="hint">
         Add a PDF to start a new lesson, or pick up where you left off.
@@ -197,6 +184,20 @@ export default function StudyRoomPage() {
           </ul>
         )}
       </section>
+
+      <button
+        type="button"
+        className="button button--secondary"
+        onClick={async () => {
+          try {
+            await signOut();
+          } finally {
+            navigate("/sign-in?signed-out=1");
+          }
+        }}
+      >
+        Sign out
+      </button>
     </div>
   );
 }
