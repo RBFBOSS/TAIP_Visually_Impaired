@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode } from "react";
 
 /* The banner every completed action ends in (rule R26). Route focus moves
    here, so it carries the id the focus hook looks for. */
@@ -6,8 +6,8 @@ export default function SuccessBanner({
   heading,
   children,
 }: {
-  heading: string
-  children: ReactNode
+  heading: string;
+  children: ReactNode;
 }) {
   return (
     <div
@@ -20,5 +20,5 @@ export default function SuccessBanner({
       <h2 id="success-banner-title">{heading}</h2>
       {children}
     </div>
-  )
+  );
 }

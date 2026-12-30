@@ -1,11 +1,11 @@
-import { Link } from 'react-router'
-import SuccessBanner from '../../components/auth/SuccessBanner'
-import { usePageTitle } from '../../hooks/usePageTitle'
-import { useRouteFocus } from '../../hooks/useRouteFocus'
+import { Link } from "react-router";
+import SuccessBanner from "../../components/auth/SuccessBanner";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import { useRouteFocus } from "../../hooks/useRouteFocus";
 
 export default function AccountCreatedPage() {
-  usePageTitle('Account created – EVIS')
-  useRouteFocus('success-banner')
+  usePageTitle("Account created – EVIS");
+  useRouteFocus("success-banner");
 
   return (
     <>
@@ -20,5 +20,5 @@ export default function AccountCreatedPage() {
         <Link to="/documents">Go to your documents</Link>
       </p>
     </>
-  )
+  );
 }

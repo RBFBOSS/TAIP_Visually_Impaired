@@ -1,84 +1,95 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../../auth/useAuth'
-import ErrorSummary from '../../components/general/ErrorSummary'
-import PasswordField from '../../components/auth/PasswordField'
-import TextField from '../../components/general/TextField'
-import { usePageTitle } from '../../hooks/usePageTitle'
-import { useRouteFocus } from '../../hooks/useRouteFocus'
-import { MIN_PASSWORD_LENGTH, isBlank, isValidEmail, meetsMinimumLength } from '../../validation'
-import type { Problem } from '../../validation'
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
+import { useAuth } from "../../auth/useAuth";
+import ErrorSummary from "../../components/general/ErrorSummary";
+import PasswordField from "../../components/auth/PasswordField";
+import TextField from "../../components/general/TextField";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import { useRouteFocus } from "../../hooks/useRouteFocus";
+import {
+  MIN_PASSWORD_LENGTH,
+  isBlank,
+  isValidEmail,
+  meetsMinimumLength,
+} from "../../validation";
+import type { Problem } from "../../validation";
 
 export default function CreateAccountPage() {
-  const { createAccount, busy } = useAuth()
-  const navigate = useNavigate()
+  const { createAccount, busy } = useAuth();
+  const navigate = useNavigate();
 
-  const [role, setRole] = useState<'student' | 'validator'>('student')
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [passwordRevealed, setPasswordRevealed] = useState(false)
-  const [problems, setProblems] = useState<Problem[]>([])
+  const [role, setRole] = useState<"student" | "validator">("student");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordRevealed, setPasswordRevealed] = useState(false);
+  const [problems, setProblems] = useState<Problem[]>([]);
 
   usePageTitle(
     problems.length > 0
-      ? 'Error: Create an account – EVIS'
-      : 'Create an account – EVIS',
-  )
-  useRouteFocus('create-account-heading')
+      ? "Error: Create an account – EVIS"
+      : "Create an account – EVIS",
+  );
+  useRouteFocus("create-account-heading");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    event.preventDefault();
     if (busy) {
-      return
+      return;
     }
 
     /* Any submit re-masks a revealed password, including one that stops at
        validation, so the field is never left open on screen (R18). */
-    setPasswordRevealed(false)
+    setPasswordRevealed(false);
 
-    const found: Problem[] = []
+    const found: Problem[] = [];
     if (isBlank(fullName)) {
-      found.push({ fieldId: 'full-name', message: 'Enter your full name' })
+      found.push({ fieldId: "full-name", message: "Enter your full name" });
     }
     if (isBlank(email)) {
-      found.push({ fieldId: 'email', message: 'Enter an email address' })
+      found.push({ fieldId: "email", message: "Enter an email address" });
     } else if (!isValidEmail(email)) {
       found.push({
-        fieldId: 'email',
+        fieldId: "email",
         message:
-          'Enter an email address in the correct format, like name@example.com',
-      })
+          "Enter an email address in the correct format, like name@example.com",
+      });
     }
     if (isBlank(password)) {
-      found.push({ fieldId: 'password', message: 'Create a password' })
+      found.push({ fieldId: "password", message: "Create a password" });
     } else if (!meetsMinimumLength(password, MIN_PASSWORD_LENGTH)) {
       found.push({
-        fieldId: 'password',
+        fieldId: "password",
         message: `Create a password with at least ${MIN_PASSWORD_LENGTH} characters`,
-      })
+      });
     }
     if (found.length > 0) {
-      setProblems(found)
-      return
+      setProblems(found);
+      return;
     }
 
-    const result = await createAccount(fullName, email, password, role)
+    const result = await createAccount(fullName, email, password, role);
 
-    if (result.status === 'email-taken') {
+    if (result.status === "email-taken") {
       setProblems([
         {
-          fieldId: 'email',
-          message: 'An account with this email address already exists',
+          fieldId: "email",
+          message: "An account with this email address already exists",
         },
-      ])
-      return
+      ]);
+      return;
     }
-    if (result.status === 'pending') { navigate('/sign-in?pending=1'); return }
-    if (result.status === 'error') { setProblems([{ fieldId: 'email', message: result.message }]); return }
+    if (result.status === "pending") {
+      navigate("/sign-in?pending=1");
+      return;
+    }
+    if (result.status === "error") {
+      setProblems([{ fieldId: "email", message: result.message }]);
+      return;
+    }
 
-    navigate('/studyroom')
+    navigate("/studyroom");
   }
 
   return (
@@ -99,7 +110,7 @@ export default function CreateAccountPage() {
           value={fullName}
           onChange={setFullName}
           error={
-            problems.find((problem) => problem.fieldId === 'full-name')?.message
+            problems.find((problem) => problem.fieldId === "full-name")?.message
           }
         />
         <TextField
@@ -111,12 +122,30 @@ export default function CreateAccountPage() {
           spellCheck={false}
           value={email}
           onChange={setEmail}
-          error={problems.find((problem) => problem.fieldId === 'email')?.message}
+          error={
+            problems.find((problem) => problem.fieldId === "email")?.message
+          }
         />
         <fieldset className="account-role">
           <legend>Account type</legend>
-          <label><input type="radio" name="role" checked={role === 'student'} onChange={() => setRole('student')} /> Student</label>
-          <label><input type="radio" name="role" checked={role === 'validator'} onChange={() => setRole('validator')} /> Validator (requires approval)</label>
+          <label>
+            <input
+              type="radio"
+              name="role"
+              checked={role === "student"}
+              onChange={() => setRole("student")}
+            />{" "}
+            Student
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="role"
+              checked={role === "validator"}
+              onChange={() => setRole("validator")}
+            />{" "}
+            Validator (requires approval)
+          </label>
         </fieldset>
 
         <PasswordField
@@ -129,7 +158,7 @@ export default function CreateAccountPage() {
           revealed={passwordRevealed}
           onToggleReveal={() => setPasswordRevealed((shown) => !shown)}
           error={
-            problems.find((problem) => problem.fieldId === 'password')?.message
+            problems.find((problem) => problem.fieldId === "password")?.message
           }
         />
         <button
@@ -141,5 +170,5 @@ export default function CreateAccountPage() {
         </button>
       </form>
     </>
-  )
+  );
 }

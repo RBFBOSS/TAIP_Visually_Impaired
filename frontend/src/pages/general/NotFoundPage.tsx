@@ -1,10 +1,10 @@
-import { Link } from 'react-router'
-import { usePageTitle } from '../../hooks/usePageTitle'
-import { useRouteFocus } from '../../hooks/useRouteFocus'
+import { Link } from "react-router";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import { useRouteFocus } from "../../hooks/useRouteFocus";
 
 export default function NotFoundPage() {
-  usePageTitle('Page not found – EVIS')
-  useRouteFocus('not-found-heading')
+  usePageTitle("Page not found – EVIS");
+  useRouteFocus("not-found-heading");
 
   return (
     <>
@@ -16,5 +16,5 @@ export default function NotFoundPage() {
         <Link to="/sign-in">Go to sign in</Link>
       </p>
     </>
-  )
+  );
 }

@@ -1,20 +1,20 @@
-import type { TableData, TableInfo } from './types'
+import type { TableData, TableInfo } from "./types";
 
 type DatabaseExplorerPanelProps = {
-  tables: TableInfo[]
-  selectedTable: string
-  offset: number
-  limit: number
-  tableData: TableData | null
-  loading: boolean
-  onTableChange: (nextTable: string) => void
-  onPageChange: (nextOffset: number) => void
-}
+  tables: TableInfo[];
+  selectedTable: string;
+  offset: number;
+  limit: number;
+  tableData: TableData | null;
+  loading: boolean;
+  onTableChange: (nextTable: string) => void;
+  onPageChange: (nextOffset: number) => void;
+};
 
 function formatCellValue(value: unknown): string {
-  if (value == null) return '—'
-  if (typeof value === 'object') return JSON.stringify(value)
-  return String(value)
+  if (value == null) return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
 }
 
 export function DatabaseExplorerPanel({
@@ -27,21 +27,24 @@ export function DatabaseExplorerPanel({
   onTableChange,
   onPageChange,
 }: DatabaseExplorerPanelProps) {
-  const rangeStart = offset + 1
-  const rangeEnd = tableData ? Math.min(offset + limit, tableData.count) : 0
+  const rangeStart = offset + 1;
+  const rangeEnd = tableData ? Math.min(offset + limit, tableData.count) : 0;
 
   return (
     <section aria-labelledby="database-heading">
       <h2 id="database-heading">Database explorer</h2>
       <p>
-        Read-only access to all application tables. Password hashes and session token hashes are
-        hidden.
+        Read-only access to all application tables. Password hashes and session
+        token hashes are hidden.
       </p>
 
       <div className="admin-filters">
         <label>
           Table
-          <select value={selectedTable} onChange={(e) => onTableChange(e.target.value)}>
+          <select
+            value={selectedTable}
+            onChange={(e) => onTableChange(e.target.value)}
+          >
             {tables.map((t) => (
               <option value={t.name} key={t.name}>
                 {t.name} ({t.count})
@@ -58,7 +61,7 @@ export function DatabaseExplorerPanel({
           <>
             <p>
               {tableData.count === 0
-                ? '0 rows'
+                ? "0 rows"
                 : `Rows ${rangeStart}–${rangeEnd} of ${tableData.count}`}
             </p>
 
@@ -111,5 +114,5 @@ export function DatabaseExplorerPanel({
         )
       )}
     </section>
-  )
+  );
 }

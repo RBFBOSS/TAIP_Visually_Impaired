@@ -102,9 +102,7 @@ export default function LessonPage() {
           doc.status !== "FAILED" &&
           attempts < MAX_POLL_ATTEMPTS
         ) {
-          setStatusMessage(
-            "Generating summary and flashcards. Please wait…",
-          );
+          setStatusMessage("Generating summary and flashcards. Please wait…");
           await sleep(POLL_INTERVAL_MS, signal);
           if (signal.aborted) {
             return;
@@ -199,7 +197,7 @@ export default function LessonPage() {
       <h1
         id="lesson-heading"
         tabIndex={-1}
-        style={{ margin: '1.5rem 0', textAlign: 'center' }}
+        style={{ margin: "1.5rem 0", textAlign: "center" }}
       >
         {heading}
       </h1>

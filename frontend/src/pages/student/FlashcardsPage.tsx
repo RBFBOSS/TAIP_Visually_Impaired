@@ -28,8 +28,7 @@ function pickCards(cards: FlashcardResponse[], pageCount: number | null) {
   return { visible, warning };
 }
 
-export default function FlashcardsPage() {
-  const { documentId } = useParams<{ documentId: string }>();
+function FlashcardsDeck({ documentId }: { documentId: string }) {
   const navigate = useNavigate();
 
   const [cards, setCards] = useState<FlashcardResponse[]>([]);
@@ -43,18 +42,9 @@ export default function FlashcardsPage() {
   const answerRef = useRef<HTMLDivElement>(null);
   const moved = useRef(false); // keeps initial focus on the page heading
 
-  usePageTitle("Flashcards – EVIS");
-  useRouteFocus("flashcards-heading");
-
   useEffect(() => {
-    if (!documentId) return;
     const controller = new AbortController();
     const { signal } = controller;
-
-    setLoading(true);
-    setError(null);
-    setIndex(0);
-    setShowAnswer(false);
 
     Promise.all([
       fetchLessonDocument(documentId, signal),
@@ -97,7 +87,11 @@ export default function FlashcardsPage() {
   const finished = cards.length > 0 && index >= cards.length;
 
   return (
-    <main id="main-content" className="container quiz-page flashcards" tabIndex={-1}>
+    <main
+      id="main-content"
+      className="container quiz-page flashcards"
+      tabIndex={-1}
+    >
       <h1 id="flashcards-heading" tabIndex={-1}>
         Flashcards
       </h1>
@@ -166,7 +160,11 @@ export default function FlashcardsPage() {
                 Previous card
               </button>
             )}
-            <button type="button" className="button button--secondary" onClick={stop}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={stop}
+            >
               Stop session
             </button>
           </div>
@@ -179,10 +177,18 @@ export default function FlashcardsPage() {
             You reviewed all {cards.length} cards
           </h2>
           <div className="button-group button-group--stacked">
-            <button type="button" className="button button--primary" onClick={() => goTo(0)}>
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => goTo(0)}
+            >
               Start again
             </button>
-            <button type="button" className="button button--secondary" onClick={stop}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={stop}
+            >
               Back to lesson
             </button>
           </div>
@@ -196,4 +202,28 @@ export default function FlashcardsPage() {
       )}
     </main>
   );
+}
+
+export default function FlashcardsPage() {
+  const { documentId } = useParams<{ documentId: string }>();
+
+  usePageTitle("Flashcards – EVIS");
+  useRouteFocus("flashcards-heading");
+
+  if (!documentId) {
+    return (
+      <main
+        id="main-content"
+        className="container quiz-page flashcards"
+        tabIndex={-1}
+      >
+        <h1 id="flashcards-heading" tabIndex={-1}>
+          Flashcards
+        </h1>
+        <p>Missing lesson ID.</p>
+      </main>
+    );
+  }
+
+  return <FlashcardsDeck key={documentId} documentId={documentId} />;
 }

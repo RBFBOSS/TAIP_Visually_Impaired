@@ -91,7 +91,11 @@ export function useLessonData(documentId: string | undefined) {
         setTitle(stripPdfExtension(doc.filename) || doc.filename);
         setExtractedText(doc.text ?? null);
 
-        let currentFileUrl = await resolveFileUrl(doc.file_url, documentId, signal);
+        let currentFileUrl = await resolveFileUrl(
+          doc.file_url,
+          documentId,
+          signal,
+        );
         if (signal.aborted) return;
         setFileUrl(currentFileUrl);
 
@@ -109,7 +113,11 @@ export function useLessonData(documentId: string | undefined) {
           if (signal.aborted) return;
           setExtractedText(doc.text ?? null);
           if (!currentFileUrl) {
-            currentFileUrl = await resolveFileUrl(doc.file_url, documentId, signal);
+            currentFileUrl = await resolveFileUrl(
+              doc.file_url,
+              documentId,
+              signal,
+            );
             if (signal.aborted) return;
             setFileUrl(currentFileUrl);
           }
@@ -133,7 +141,11 @@ export function useLessonData(documentId: string | undefined) {
         }
 
         if (!currentFileUrl) {
-          currentFileUrl = await resolveFileUrl(doc.file_url, documentId, signal);
+          currentFileUrl = await resolveFileUrl(
+            doc.file_url,
+            documentId,
+            signal,
+          );
           if (signal.aborted) return;
           setFileUrl(currentFileUrl);
         }

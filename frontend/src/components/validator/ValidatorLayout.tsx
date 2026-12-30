@@ -1,17 +1,17 @@
-import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../../auth/useAuth'
-import '../../pages/validator/validator.css'
+import type { ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
+import { useAuth } from "../../auth/useAuth";
+import "../../pages/validator/validator.css";
 
 export default function ValidatorLayout({ children }: { children: ReactNode }) {
-  const { session, signOut, busy } = useAuth()
-  const navigate = useNavigate()
+  const { session, signOut, busy } = useAuth();
+  const navigate = useNavigate();
 
   async function handleSignOut() {
     try {
-      await signOut()
+      await signOut();
     } finally {
-      navigate('/sign-in?signed-out=1')
+      navigate("/sign-in?signed-out=1");
     }
   }
 
@@ -20,7 +20,9 @@ export default function ValidatorLayout({ children }: { children: ReactNode }) {
       <header className="validator-topbar">
         <div className="validator-topbar__inner">
           <Link to="/validator" className="validator-brand">
-            <span className="validator-brand__logo" aria-hidden="true">E</span>
+            <span className="validator-brand__logo" aria-hidden="true">
+              E
+            </span>
             <span className="validator-brand__title">EVIS Validator</span>
             <span className="validator-brand__tag">Review Portal</span>
           </Link>
@@ -45,5 +47,5 @@ export default function ValidatorLayout({ children }: { children: ReactNode }) {
       </header>
       <main className="validator-main">{children}</main>
     </div>
-  )
+  );
 }

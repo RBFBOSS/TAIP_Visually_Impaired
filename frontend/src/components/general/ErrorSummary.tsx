@@ -1,33 +1,33 @@
-import { useEffect, useRef } from 'react'
-import type { Problem } from '../../validation'
+import { useEffect, useRef } from "react";
+import type { Problem } from "../../validation";
 
 function focusField(fieldId: string) {
-  const field = document.getElementById(fieldId)
+  const field = document.getElementById(fieldId);
   if (field === null) {
-    return
+    return;
   }
   /* Focus without scrolling first, then bring the whole group into view, so
      the label and the message beside it are on screen together, the way the
      GOV.UK summary behaves. */
-  field.focus({ preventScroll: true })
-  const target = field.closest('.form-group') ?? field
-  target.scrollIntoView({ block: 'center' })
+  field.focus({ preventScroll: true });
+  const target = field.closest(".form-group") ?? field;
+  target.scrollIntoView({ block: "center" });
 }
 
 export default function ErrorSummary({ problems }: { problems: Problem[] }) {
-  const summaryRef = useRef<HTMLDivElement>(null)
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   /* The summary takes focus whenever it appears, and again when a second
      submit produces a new set of problems (R21). */
   useEffect(() => {
     if (problems.length === 0) {
-      return
+      return;
     }
-    summaryRef.current?.focus()
-  }, [problems])
+    summaryRef.current?.focus();
+  }, [problems]);
 
   if (problems.length === 0) {
-    return null
+    return null;
   }
 
   return (
@@ -49,8 +49,8 @@ export default function ErrorSummary({ problems }: { problems: Problem[] }) {
               href={`#${problem.fieldId}`}
               onClick={(event) => {
                 /* Stopped so the hash never reaches the router. */
-                event.preventDefault()
-                focusField(problem.fieldId)
+                event.preventDefault();
+                focusField(problem.fieldId);
               }}
             >
               {problem.message}
@@ -59,5 +59,5 @@ export default function ErrorSummary({ problems }: { problems: Problem[] }) {
         ))}
       </ul>
     </div>
-  )
+  );
 }

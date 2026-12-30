@@ -19,6 +19,7 @@
   --warning-border: #9a3412;
   color-scheme: light;
 }
+
 [data-theme='dark'] {
   --bg: #000000;
   --text: #ffffff;
@@ -33,6 +34,7 @@
   --warning-border: #fbbf24;
   color-scheme: dark;
 }
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #000000;
@@ -60,9 +62,11 @@ html {
   background: var(--bg);
   color: var(--text);
 }
+
 body {
   margin: 0;
 }
+
 .container {
   max-width: 40rem;
   margin: 0 auto;
@@ -74,11 +78,13 @@ h1 {
   line-height: 1.1;
   margin: 0 0 1.5rem;
 }
+
 h2 {
   font-size: 1.6rem;
   line-height: 1.2;
   margin: 0 0 1rem;
 }
+
 /* The sizes above assume a wider viewport. At 320px with 150% text the h1 is
    72px and a single heading word ("account", "problem") is wider than the
    container's content box, so it breaks out of the padding. Below this width
@@ -89,10 +95,12 @@ h2 {
   h1 {
     font-size: 2rem;
   }
+
   h2 {
     font-size: 1.3rem;
   }
 }
+
 p {
   margin: 0 0 1rem;
 }
@@ -114,6 +122,7 @@ a {
   padding: 0.75rem 1rem;
   font-weight: 700;
 }
+
 .skip-link:focus {
   left: 0;
 }
@@ -123,17 +132,20 @@ a {
   padding: 1rem 0;
   margin-bottom: 2rem;
 }
+
 .brand {
   font-size: 1.6rem;
   font-weight: 700;
   margin: 0;
 }
+
 .brand small {
   display: block;
   font-size: 1rem;
   font-weight: 400;
   color: var(--secondary);
 }
+
 .site-footer {
   border-top: 4px solid var(--border);
   margin-top: 3rem;
@@ -147,41 +159,49 @@ a {
 .display-settings {
   margin-top: 0.75rem;
 }
+
 .display-settings__toggle {
   font-size: 1rem;
   padding: 0.5rem 1rem;
   min-height: 2.5rem;
 }
+
 .display-settings__panel {
   border: 2px solid var(--border);
   padding: 1rem 1.25rem;
   margin-top: 0.75rem;
   background: var(--bg);
 }
+
 .display-settings__panel fieldset {
   border: 0;
   margin: 0 0 1.25rem;
   padding: 0;
 }
+
 .display-settings__panel fieldset:last-child {
   margin-bottom: 0;
 }
+
 .display-settings__panel legend {
   font-weight: 700;
   font-size: 1.25rem;
   padding: 0;
   margin-bottom: 0.5rem;
 }
+
 .choice-row {
   display: flex;
   flex-wrap: wrap;
   gap: 1.25rem;
 }
+
 .choice {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
+
 .choice input {
   width: 1.5rem;
   height: 1.5rem;
@@ -189,6 +209,7 @@ a {
   accent-color: var(--text);
   flex: none;
 }
+
 .choice label {
   display: inline;
   font-weight: 400;
@@ -199,20 +220,24 @@ a {
 .form-group {
   margin-bottom: 2rem;
 }
+
 .form-group--error {
   border-left: 6px solid var(--error);
   padding-left: 1rem;
 }
+
 label {
   display: block;
   font-weight: 700;
   font-size: 1.25rem;
   margin-bottom: 0.35rem;
 }
+
 .hint {
   color: var(--secondary);
   margin: 0 0 0.5rem;
 }
+
 .error-message {
   color: var(--error);
   font-weight: 700;
@@ -232,6 +257,7 @@ input[type='password'] {
   border: 2px solid var(--border);
   border-radius: 0;
 }
+
 input.input--error {
   border-color: var(--error);
   border-width: 3px;
@@ -243,6 +269,7 @@ input.input--error {
   gap: 0.75rem;
   align-items: stretch;
 }
+
 .password-wrapper input {
   /* A basis wide enough to read what was typed, so at narrow widths the Show
      button drops to its own line instead of squeezing the field to nothing or
@@ -260,11 +287,13 @@ input.input--error {
   cursor: pointer;
   min-height: 3rem;
 }
+
 .button--primary {
   background: var(--text);
   color: var(--bg);
   border: 2px solid var(--border);
 }
+
 .button--secondary {
   background: var(--bg);
   color: var(--text);
@@ -276,6 +305,7 @@ input.input--error {
   align-items: flex-start;
   gap: 0.75rem;
 }
+
 .checkbox-row input {
   width: 1.75rem;
   height: 1.75rem;
@@ -283,6 +313,7 @@ input.input--error {
   flex: none;
   accent-color: var(--text);
 }
+
 .checkbox-row label {
   margin: 0;
 }
@@ -294,17 +325,20 @@ input.input--error {
   outline-offset: 0;
   box-shadow: 0 0 0 8px var(--focus);
 }
+
 /* The skip link focuses <main> itself, so the student can see the skip worked.
    The halo is dropped there because it would wrap the whole page; the outline
    stays (R2, R29). */
 #main-content:focus-visible {
   box-shadow: none;
 }
+
 /* A submit held while the mock answers. Kept to the cursor so the button text
    stays at full contrast (R33). */
 .button[aria-disabled='true'] {
   cursor: default;
 }
+
 a:focus-visible {
   background: var(--focus);
   color: #000000;
@@ -315,17 +349,21 @@ a:focus-visible {
   padding: 1.25rem 1.5rem;
   margin-bottom: 2rem;
 }
+
 .error-summary h2 {
   margin-top: 0;
 }
+
 .error-summary a {
   color: var(--error);
   font-weight: 700;
 }
+
 .error-summary ul {
   margin: 0;
   padding-left: 1.25rem;
 }
+
 /* The format error ends in "like name@example.com", one token no line box here
    is wide enough to hold at 150% text on a 320px viewport. Left unbroken it
    pushes the page wider than the viewport, which is what R39 forbids. */
@@ -340,15 +378,19 @@ a:focus-visible {
   padding: 1.5rem;
   margin-bottom: 2rem;
 }
+
 .success-banner h2 {
   margin-top: 0;
 }
+
 .success-banner p {
   margin-bottom: 0;
 }
-.success-banner p + p {
+
+.success-banner p+p {
   margin-top: 0.75rem;
 }
+
 .success-banner a {
   color: inherit;
 }
@@ -361,13 +403,16 @@ a:focus-visible {
   padding: 1rem 1.25rem;
   margin-bottom: 1.5rem;
 }
+
 .warning-banner h2 {
   margin-top: 0;
   font-size: 1.3rem;
 }
+
 .warning-banner p:last-child {
   margin-bottom: 0;
 }
+
 .warning-message {
   font-weight: 700;
   border-left: 6px solid var(--warning-border);
@@ -399,6 +444,7 @@ a:focus-visible {
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
+
 /* One button per row, all the same width. */
 .button-group--stacked {
   flex-direction: column;
@@ -429,17 +475,21 @@ a:focus-visible {
 .quiz-page {
   overflow-wrap: anywhere;
 }
+
 .quiz-page .button {
   max-width: 100%;
   padding-inline: min(1.25rem, 6vw);
   overflow-wrap: anywhere;
 }
+
 .quiz-status {
   font-weight: 700;
 }
+
 .quiz-status:empty {
   margin: 0;
 }
+
 .quiz-overview,
 .card {
   border: 2px solid var(--border);
@@ -447,49 +497,60 @@ a:focus-visible {
   padding: clamp(0.75rem, 4vw, 1.5rem);
   margin-bottom: 1.5rem;
 }
+
 .quiz-overview p:last-child {
   margin-bottom: 0;
 }
+
 .quiz-facts,
 .quiz-progress__counts {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
 }
+
 .quiz-facts dd {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 700;
 }
+
 .quiz-progress {
   margin-bottom: 1.25rem;
 }
+
 .quiz-progress__counts {
   margin: 0 0 0.5rem;
   padding: 0;
   list-style: none;
 }
+
 .quiz-progress__track {
   height: 0.8rem;
   border: 2px solid var(--border);
 }
+
 .quiz-progress__track span {
   display: block;
   height: 100%;
   background: var(--link);
 }
+
 .card__position,
 .card__label,
 .card__grade-label {
   font-weight: 700;
   margin-bottom: 0.25rem;
 }
+
 .card__position {
   font-size: 1.25rem;
 }
+
 .card__status {
   color: var(--secondary);
 }
+
 .card__question,
 .card__answer-text {
   font-size: 1.6rem;
@@ -497,39 +558,47 @@ a:focus-visible {
   white-space: pre-wrap;
   margin-bottom: 1rem;
 }
+
 .card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+
 .card__answer {
   border-top: 2px solid var(--border);
   margin-top: 1.5rem;
   padding-top: 1.25rem;
 }
+
 .card__grade-label {
   margin: 1.25rem 0 0.5rem;
 }
+
 .card__grades {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: 0.75rem;
 }
+
 .button--grade {
   min-width: 0;
   text-align: left;
 }
+
 .button__interval {
   display: block;
   font-size: 1rem;
   font-weight: 400;
 }
+
 .quiz-stats {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
   border-top: 2px solid var(--border);
 }
+
 .quiz-stats th,
 .quiz-stats td {
   padding: 0.55rem 0.25rem;
@@ -537,26 +606,32 @@ a:focus-visible {
   vertical-align: top;
   border-bottom: 1px solid var(--border);
 }
+
 .quiz-stats th {
   width: 54%;
 }
+
 .quiz-return {
   margin-top: 1.25rem;
 }
 
 @media (forced-colors: active) {
+
   input,
   .button {
     border: 2px solid ButtonText;
   }
+
   :focus-visible,
   .quiz-page [tabindex='-1']:focus {
     outline: 4px solid Highlight;
     box-shadow: none;
   }
+
   .quiz-progress__track {
     border-color: CanvasText;
   }
+
   .quiz-progress__track span {
     forced-color-adjust: none;
     background: Highlight;

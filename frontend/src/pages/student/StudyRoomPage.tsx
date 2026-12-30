@@ -1,71 +1,78 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../../auth/useAuth'
-import { fetchDocuments, type DocumentListItem } from '../../api/lessons'
-import { type UploadedLessonData } from '../../components/student/PdfUploader'
-import { usePageTitle } from '../../hooks/usePageTitle'
-import { useRouteFocus } from '../../hooks/useRouteFocus'
-import PdfUploader from '../../components/student/PdfUploader'
-import './StudyRoomPage.css'
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { useAuth } from "../../auth/useAuth";
+import { fetchDocuments, type DocumentListItem } from "../../api/lessons";
+import { type UploadedLessonData } from "../../components/student/PdfUploader";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import { useRouteFocus } from "../../hooks/useRouteFocus";
+import PdfUploader from "../../components/student/PdfUploader";
+import "./StudyRoomPage.css";
 
-const ERROR_VISIBLE_MS = 8000
+const ERROR_VISIBLE_MS = 8000;
 
-const uploadedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+const uploadedDate = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+});
 
 function describeLesson(lesson: DocumentListItem): string[] {
   const parts = [
     `File: ${lesson.filename}`,
     `Added: ${uploadedDate.format(new Date(lesson.uploaded_at))}`,
-  ]
+  ];
   if (lesson.page_count != null) {
-    parts.push(`Pages: ${lesson.page_count}`)
+    parts.push(`Pages: ${lesson.page_count}`);
   }
-  return parts
+  return parts;
 }
 
 export default function StudyRoomPage() {
-  const { session, busy, signOut } = useAuth()
-  const navigate = useNavigate()
+  const { session, busy, signOut } = useAuth();
+  const navigate = useNavigate();
 
-  usePageTitle('Study Room – EVIS')
-  useRouteFocus('studyroom-heading')
+  usePageTitle("Study Room – EVIS");
+  useRouteFocus("studyroom-heading");
 
-  const [lessons, setLessons] = useState<DocumentListItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [reloadCount, setReloadCount] = useState(0)
+  const [lessons, setLessons] = useState<DocumentListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
 
-  const [showError, setShowError] = useState(false)
-
-  useEffect(() => {
-    if (!showError) return
-    const timer = window.setTimeout(() => setShowError(false), ERROR_VISIBLE_MS)
-    return () => window.clearTimeout(timer)
-  }, [showError])
+  const [showError, setShowError] = useState(false);
 
   useEffect(() => {
-    const request = new AbortController()
+    if (!showError) return;
+    const timer = window.setTimeout(
+      () => setShowError(false),
+      ERROR_VISIBLE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [showError]);
+
+  useEffect(() => {
+    const request = new AbortController();
     fetchDocuments(request.signal)
       .then((list) => {
         if (!request.signal.aborted) {
-          setLessons(list)
-          setLoading(false)
+          setLessons(list);
+          setLoading(false);
         }
       })
       .catch((error: unknown) => {
         if (!request.signal.aborted) {
           setLoadError(
-            error instanceof Error ? error.message : 'Failed to load your lessons.',
-          )
-          setLoading(false)
-          setShowError(true)
+            error instanceof Error
+              ? error.message
+              : "Failed to load your lessons.",
+          );
+          setLoading(false);
+          setShowError(true);
         }
-      })
-    return () => request.abort()
-  }, [reloadCount])
+      });
+    return () => request.abort();
+  }, [reloadCount]);
 
   if (session === null) {
-    return null
+    return null;
   }
 
   function handleUploadSuccess(newLesson: UploadedLessonData) {
@@ -74,20 +81,20 @@ export default function StudyRoomPage() {
         id: newLesson.id,
         title: newLesson.title,
         filename: newLesson.originalFilename,
-        status: 'UPLOADED',
+        status: "UPLOADED",
         uploaded_at: newLesson.uploadedAt,
         page_count: null,
       },
       ...prev,
-    ])
-    navigate(`/studyroom/${newLesson.id}`)
+    ]);
+    navigate(`/studyroom/${newLesson.id}`);
   }
 
   function handleRetry() {
-    setLoadError(null)
-    setShowError(false)
-    setLoading(true)
-    setReloadCount((count) => count + 1)
+    setLoadError(null);
+    setShowError(false);
+    setLoading(true);
+    setReloadCount((count) => count + 1);
   }
 
   return (
@@ -101,22 +108,21 @@ export default function StudyRoomPage() {
           className="button button--secondary"
           onClick={async () => {
             try {
-              await signOut()
+              await signOut();
             } finally {
-              navigate('/sign-in?signed-out=1')
+              navigate("/sign-in?signed-out=1");
             }
           }}
         >
           Sign out
         </button>
       </div>
-      <p className="hint">Add a PDF to start a new lesson, or pick up where you left off.</p>
+      <p className="hint">
+        Add a PDF to start a new lesson, or pick up where you left off.
+      </p>
 
       {/* 1. FIRST ELEMENT: Reusable PDF upload component */}
-      <PdfUploader
-        disabled={busy}
-        onUploadSuccess={handleUploadSuccess}
-      />
+      <PdfUploader disabled={busy} onUploadSuccess={handleUploadSuccess} />
 
       {/* 2. SECOND ELEMENT: All generated lessons */}
       <section
@@ -192,5 +198,5 @@ export default function StudyRoomPage() {
         )}
       </section>
     </div>
-  )
+  );
 }

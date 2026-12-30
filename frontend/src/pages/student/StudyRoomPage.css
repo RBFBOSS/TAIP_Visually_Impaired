@@ -3,6 +3,7 @@
   margin: 0 auto;
   padding: 0 1rem;
 }
+
 .studyroom__header {
   display: flex;
   flex-wrap: wrap;
@@ -11,17 +12,21 @@
   gap: 1rem;
   margin-bottom: 1rem;
 }
+
 .studyroom__header h1 {
   margin: 0;
 }
+
 .studyroom .document-section {
   margin-top: 2.5rem;
 }
+
 .studyroom .document-list {
   display: grid;
   gap: 1rem;
   border: 0;
 }
+
 /* The title link covers the whole card, so anywhere on it opens the lesson. */
 .studyroom .document-list__item {
   position: relative;
@@ -29,19 +34,23 @@
   border-left: 8px solid var(--link);
   padding: 1.25rem;
 }
+
 .studyroom .document-list__item h3 {
   font-size: 1.5rem;
   line-height: 1.3;
   margin: 0 0 0.5rem;
 }
+
 .studyroom .document-list__item h3 a::after {
   content: "";
   position: absolute;
   inset: 0;
 }
+
 .studyroom .document-list__item .hint {
   margin: 0;
 }
+
 .studyroom__error {
   background: var(--warning-bg);
   border: 2px solid var(--error);
@@ -50,6 +59,7 @@
   margin-bottom: 1rem;
   overflow-wrap: anywhere;
 }
+
 .studyroom__error p {
   margin: 0;
 }

@@ -1,11 +1,11 @@
-import { useEffect } from 'react'
-import { useLocation, useNavigationType } from 'react-router'
+import { useEffect } from "react";
+import { useLocation, useNavigationType } from "react-router";
 
 /* Module scope on purpose: this is per document, not per component. Every page
    calls this hook, and each one mounts fresh on arrival, so a ref inside the
    hook would treat every arrival as a first load. It resets when the document
    reloads, which is exactly the lifetime "first load" has. */
-let previousKey: string | null = null
+let previousKey: string | null = null;
 
 /* Moves focus to the new page's banner, or to its heading when there is no
    banner, so a screen reader announces the navigation (rule R43).
@@ -16,16 +16,16 @@ let previousKey: string | null = null
    like any other and has to be announced. A redirect is skipped too: the
    student did not ask for it and the skip link must stay reachable. */
 export function useRouteFocus(elementId: string) {
-  const { key } = useLocation()
-  const navigationType = useNavigationType()
+  const { key } = useLocation();
+  const navigationType = useNavigationType();
 
   useEffect(() => {
-    const firstRender = previousKey === null
-    const navigated = previousKey !== key
-    previousKey = key
-    if (firstRender || !navigated || navigationType === 'REPLACE') {
-      return
+    const firstRender = previousKey === null;
+    const navigated = previousKey !== key;
+    previousKey = key;
+    if (firstRender || !navigated || navigationType === "REPLACE") {
+      return;
     }
-    document.getElementById(elementId)?.focus()
-  }, [elementId, key, navigationType])
+    document.getElementById(elementId)?.focus();
+  }, [elementId, key, navigationType]);
 }

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import type { ReactNode } from "react";
 // import type { MouseEvent } from 'react'
-import DisplaySettings from './DisplaySettings'
+import DisplaySettings from "./DisplaySettings";
 
 // function skipToMainContent(event: MouseEvent<HTMLAnchorElement>) {
 //   /* Done here rather than left to the browser: a hash change would look like
@@ -27,10 +27,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <footer className="site-footer">
-        <div className="container">
-          {/* <p>EVIS team project.</p> */}
-        </div>
+        <div className="container">{/* <p>EVIS team project.</p> */}</div>
       </footer>
     </>
-  )
+  );
 }

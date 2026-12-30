@@ -1,99 +1,98 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
-import { useAuth } from '../../auth/useAuth'
-import ErrorSummary from '../../components/general/ErrorSummary'
-import PasswordField from '../../components/auth/PasswordField'
-import SuccessBanner from '../../components/auth/SuccessBanner'
-import TextField from '../../components/general/TextField'
-import { usePageTitle } from '../../hooks/usePageTitle'
-import { useRouteFocus } from '../../hooks/useRouteFocus'
-import { isBlank, isValidEmail } from '../../validation'
-import type { Problem } from '../../validation'
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { useAuth } from "../../auth/useAuth";
+import ErrorSummary from "../../components/general/ErrorSummary";
+import PasswordField from "../../components/auth/PasswordField";
+import SuccessBanner from "../../components/auth/SuccessBanner";
+import TextField from "../../components/general/TextField";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import { useRouteFocus } from "../../hooks/useRouteFocus";
+import { isBlank, isValidEmail } from "../../validation";
+import type { Problem } from "../../validation";
 
 export default function SignInPage() {
-  const { signIn, busy } = useAuth()
-  const navigate = useNavigate()
-  const { search } = useLocation()
+  const { signIn, busy } = useAuth();
+  const navigate = useNavigate();
+  const { search } = useLocation();
   /* Signed-out arrives as a query parameter, the way the reference pages do
      it, so the banner is announced once after sign-out and not on every later
      visit (R26, R27). */
-  const signedOut = new URLSearchParams(search).get('signed-out') === '1'
+  const signedOut = new URLSearchParams(search).get("signed-out") === "1";
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [keepSignedIn, setKeepSignedIn] = useState(false)
-  const [passwordRevealed, setPasswordRevealed] = useState(false)
-  const [problems, setProblems] = useState<Problem[]>([])
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [keepSignedIn, setKeepSignedIn] = useState(false);
+  const [passwordRevealed, setPasswordRevealed] = useState(false);
+  const [problems, setProblems] = useState<Problem[]>([]);
 
   usePageTitle(
-    problems.length > 0 ? 'Error: Sign in – EVIS' : 'Sign in – EVIS',
-  )
-  useRouteFocus(signedOut ? 'success-banner' : 'sign-in-heading')
+    problems.length > 0 ? "Error: Sign in – EVIS" : "Sign in – EVIS",
+  );
+  useRouteFocus(signedOut ? "success-banner" : "sign-in-heading");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    event.preventDefault();
     if (busy) {
-      return
+      return;
     }
 
     /* Any submit re-masks a revealed password, including one that stops at
        validation, so the field is never left open on screen (R18). */
-    setPasswordRevealed(false)
+    setPasswordRevealed(false);
 
     /* Validation runs only on submit, and everything typed is kept (R11, R12). */
-    const found: Problem[] = []
+    const found: Problem[] = [];
     if (isBlank(email)) {
-      found.push({ fieldId: 'email', message: 'Enter your email address' })
-    } else if (
-  email.trim().toLowerCase() !== 'admin' &&
-  !isValidEmail(email)
-) {
+      found.push({ fieldId: "email", message: "Enter your email address" });
+    } else if (email.trim().toLowerCase() !== "admin" && !isValidEmail(email)) {
       found.push({
-        fieldId: 'email',
+        fieldId: "email",
         message:
-          'Enter an email address in the correct format, like name@example.com',
-      })
+          "Enter an email address in the correct format, like name@example.com",
+      });
     }
     if (isBlank(password)) {
-      found.push({ fieldId: 'password', message: 'Enter your password' })
+      found.push({ fieldId: "password", message: "Enter your password" });
     }
     if (found.length > 0) {
-      setProblems(found)
-      return
+      setProblems(found);
+      return;
     }
 
-    const result = await signIn(email, password, keepSignedIn)
-    if (result.status === 'invalid-credentials') {
+    const result = await signIn(email, password, keepSignedIn);
+    if (result.status === "invalid-credentials") {
       /* One generic message, tied to the email field: it must never say which
          of the two was wrong. The password is cleared, the email kept (R25). */
-      setPassword('')
+      setPassword("");
       setProblems([
         {
-          fieldId: 'email',
-          message: 'Check your email address and password',
+          fieldId: "email",
+          message: "Check your email address and password",
         },
-      ])
-      return
+      ]);
+      return;
     }
-    if (result.status === 'error') {
-      setProblems([{ fieldId: 'email', message: result.message }])
-      return
+    if (result.status === "error") {
+      setProblems([{ fieldId: "email", message: result.message }]);
+      return;
     }
     const nextRoute =
-      result.session.role === 'admin'
-        ? '/admin'
-        : result.session.role === 'validator'
-          ? '/validator'
-          : '/documents?signed-in=1'
-    navigate(nextRoute)
+      result.session.role === "admin"
+        ? "/admin"
+        : result.session.role === "validator"
+          ? "/validator"
+          : "/documents?signed-in=1";
+    navigate(nextRoute);
   }
 
   return (
     <>
       <ErrorSummary problems={problems} />
-      {new URLSearchParams(search).get('pending') === '1' && (
-        <SuccessBanner heading="Account created"><p>Your validator account is awaiting administrator approval.</p></SuccessBanner>
+      {new URLSearchParams(search).get("pending") === "1" && (
+        <SuccessBanner heading="Account created">
+          <p>Your validator account is awaiting administrator approval.</p>
+        </SuccessBanner>
       )}
 
       {signedOut ? (
@@ -113,7 +112,9 @@ export default function SignInPage() {
           spellCheck={false}
           value={email}
           onChange={setEmail}
-          error={problems.find((problem) => problem.fieldId === 'email')?.message}
+          error={
+            problems.find((problem) => problem.fieldId === "email")?.message
+          }
         />
         <PasswordField
           id="password"
@@ -124,7 +125,7 @@ export default function SignInPage() {
           revealed={passwordRevealed}
           onToggleReveal={() => setPasswordRevealed((shown) => !shown)}
           error={
-            problems.find((problem) => problem.fieldId === 'password')?.message
+            problems.find((problem) => problem.fieldId === "password")?.message
           }
         />
         <div className="form-group">
@@ -157,5 +158,5 @@ export default function SignInPage() {
         <Link to="/create-account">Create an account</Link>
       </p>
     </>
-  )
+  );
 }
