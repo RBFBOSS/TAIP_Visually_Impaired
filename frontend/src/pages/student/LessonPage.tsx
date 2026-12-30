@@ -161,6 +161,29 @@ export default function LessonPage() {
     };
   }, [documentId]);
 
+  useEffect(() => {
+    function readSummary() {
+      setSearchParams({ mode: "summary" });
+      window.speechSynthesis.cancel();
+      const text = summaryText || "No summary available.";
+      // Sentence by sentence, because Chrome can cut off long speech
+      for (const part of text.match(/[^.!?]+[.!?]*/g) ?? []) {
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(part));
+      }
+    }
+    window.addEventListener("evis:read-summary", readSummary);
+    return () => window.removeEventListener("evis:read-summary", readSummary);
+  }, [summaryText, setSearchParams]);
+
+  // Stop reading when leaving the lesson
+  useEffect(() => () => window.speechSynthesis.cancel(), [documentId]);
+
+  useEffect(() => {
+    const open = () => navigate(`/studyroom/${documentId}/flashcards`);
+    window.addEventListener("evis:open-flashcards", open);
+    return () => window.removeEventListener("evis:open-flashcards", open);
+  }, [documentId, navigate]);
+
   const handleViewPdf = async () => {
     if (!documentId) return;
     // Open the tab during the click so it is not blocked as a popup.
@@ -178,6 +201,12 @@ export default function LessonPage() {
       window.alert("Could not open the PDF.");
     }
   };
+
+  useEffect(() => {
+    const openPdf = () => void handleViewPdf();
+    window.addEventListener("evis:open-pdf", openPdf);
+    return () => window.removeEventListener("evis:open-pdf", openPdf);
+  });
 
   const handleSelectMode = (nextMode: ViewMode) => {
     if (nextMode === "menu") {

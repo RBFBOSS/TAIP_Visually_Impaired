@@ -7,6 +7,7 @@ import {
 } from "../../api/lessons";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { useRouteFocus } from "../../hooks/useRouteFocus";
+import { speak } from "../../voice/speak";
 import "./FlashcardsPage.css";
 
 function pickCards(cards: FlashcardResponse[], pageCount: number | null) {
@@ -56,6 +57,7 @@ function FlashcardsDeck({ documentId }: { documentId: string }) {
         setCards(picked.visible);
         setWarning(picked.warning);
         setLoading(false);
+        if (picked.visible[0]) speak(picked.visible[0].question);
       })
       .catch((err: unknown) => {
         if (signal.aborted) return;
@@ -76,6 +78,7 @@ function FlashcardsDeck({ documentId }: { documentId: string }) {
   }, [index, showAnswer]);
 
   const goTo = (next: number) => {
+    window.speechSynthesis.cancel();
     moved.current = true;
     setIndex(next);
     setShowAnswer(false);
@@ -85,6 +88,30 @@ function FlashcardsDeck({ documentId }: { documentId: string }) {
 
   const card = cards[index];
   const finished = cards.length > 0 && index >= cards.length;
+
+  useEffect(() => {
+    function onCard(event: Event) {
+      const action = (event as CustomEvent<string>).detail;
+      if (action === "stop") stop();
+      else if (action === "previous" && index > 0) {
+        goTo(index - 1);
+        speak(cards[index - 1].question);
+      } else if (action === "next" && card) {
+        goTo(index + 1);
+        if (cards[index + 1]) speak(cards[index + 1].question);
+      } else if (action === "read" && card) speak(card.question);
+      else if (action === "answer" && card) {
+        moved.current = true;
+        setShowAnswer(true);
+        speak(card.answer);
+      }
+    }
+    window.addEventListener("evis:card", onCard);
+    return () => window.removeEventListener("evis:card", onCard);
+  });
+
+  // Stop reading when the card changes or the session closes
+  useEffect(() => () => window.speechSynthesis.cancel(), []);
 
   return (
     <main

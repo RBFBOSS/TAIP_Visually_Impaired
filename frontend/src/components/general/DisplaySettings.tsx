@@ -82,6 +82,31 @@ export default function DisplaySettings() {
     applyTextSize(textSize);
   }, [textSize]);
 
+  useEffect(() => {
+    function onSetTheme(event: Event) {
+      const value = (event as CustomEvent<ThemeChoice>).detail;
+      setTheme(value);
+      saveChoice(THEME_KEY, value);
+    }
+    window.addEventListener("evis:set-theme", onSetTheme);
+    return () => window.removeEventListener("evis:set-theme", onSetTheme);
+  }, []);
+
+  useEffect(() => {
+    function onStepTextSize(event: Event) {
+      const step = (event as CustomEvent<number>).detail;
+      setTextSize((current) => {
+        const next =
+          TEXT_SIZE_VALUES[TEXT_SIZE_VALUES.indexOf(current) + step] ?? current;
+        saveChoice(TEXT_SIZE_KEY, next);
+        return next;
+      });
+    }
+    window.addEventListener("evis:step-text-size", onStepTextSize);
+    return () =>
+      window.removeEventListener("evis:step-text-size", onStepTextSize);
+  }, []);
+
   /* Opening moves focus into the panel, to the choice already selected.
      Closing returns it to the disclosure button (R57). */
   useEffect(() => {

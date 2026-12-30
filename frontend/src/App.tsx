@@ -157,7 +157,11 @@ function App() {
       />
       <Route
         path="/studyroom/:documentId/flashcards"
-        element={<FlashcardsPage />}
+        element={
+          <RequireSignedIn>
+            <FlashcardsPage />
+          </RequireSignedIn>
+        }
       />
       <Route
         path="/studyroom/:documentId/quiz"
