@@ -1,12 +1,14 @@
 import { authHeaders } from "../../auth/apiAuthService";
+import { fetchDocuments } from "../../api/documents";
 import {
+  useEffect,
   useId,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../auth/useAuth";
 import SuccessBanner from "../../components/auth/SuccessBanner";
 import { usePageTitle } from "../../hooks/usePageTitle";
@@ -88,6 +90,48 @@ export default function DocumentsPage() {
     string | null
   >(null);
   const [documents, setDocuments] = useState<UploadedDocument[]>([]);
+  const [loadingDocuments, setLoadingDocuments] = useState(true);
+  const [documentsLoadError, setDocumentsLoadError] = useState<string | null>(
+    null,
+  );
+  const [reloadCount, setReloadCount] = useState(0);
+
+  const sessionId = session?.id ?? null;
+
+  useEffect(() => {
+    if (!sessionId) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    fetchDocuments(controller.signal)
+      .then((items) => {
+        if (controller.signal.aborted) return;
+        setDocuments(
+          items.map((item) => ({
+            id: item.id,
+            title: item.title || stripPdfExtension(item.filename),
+            originalFilename: item.filename,
+            sizeBytes: item.size_bytes ?? 0,
+            uploadedAt: item.uploaded_at,
+          })),
+        );
+        setDocumentsLoadError(null);
+        setLoadingDocuments(false);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setDocumentsLoadError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load your uploaded documents.",
+        );
+        setLoadingDocuments(false);
+      });
+
+    return () => controller.abort();
+  }, [sessionId, reloadCount]);
 
   const isInteractionDisabled = uploading || busy;
 
@@ -360,16 +404,39 @@ export default function DocumentsPage() {
         className="document-section"
       >
         <h2 id="uploaded-list-heading">Uploaded documents</h2>
-        {documents.length === 0 ? (
+        {loadingDocuments ? (
+          <p role="status">Loading your uploaded documents…</p>
+        ) : documentsLoadError ? (
+          <div>
+            <p role="alert">{documentsLoadError}</p>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => {
+                setDocumentsLoadError(null);
+                setLoadingDocuments(true);
+                setReloadCount((count) => count + 1);
+              }}
+            >
+              Retry loading documents
+            </button>
+          </div>
+        ) : documents.length === 0 ? (
           <p>You have not uploaded any PDF documents yet.</p>
         ) : (
           <ul className="document-list">
             {documents.map((doc) => (
               <li key={doc.id} className="document-list__item">
-                <strong>{doc.title}</strong>
+                <Link
+                  to={`/studyroom/${doc.id}`}
+                  state={{ lessonTitle: doc.title }}
+                >
+                  <strong>{doc.title}</strong>
+                </Link>
                 <span className="hint">
                   {" "}
-                  ({doc.originalFilename}, {formatFileSize(doc.sizeBytes)})
+                  ({doc.originalFilename}
+                  {doc.sizeBytes > 0 ? `, ${formatFileSize(doc.sizeBytes)}` : ""})
                 </span>
               </li>
             ))}

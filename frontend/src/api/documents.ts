@@ -17,6 +17,7 @@ export interface DocumentListItem {
   id: string;
   title: string;
   filename: string;
+  size_bytes?: number;
   status: string;
   uploaded_at: string;
   page_count: number | null;

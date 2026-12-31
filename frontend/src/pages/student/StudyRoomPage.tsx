@@ -48,7 +48,12 @@ export default function StudyRoomPage() {
     return () => window.clearTimeout(timer);
   }, [showError]);
 
+  const sessionId = session?.id ?? null;
+
   useEffect(() => {
+    if (!sessionId) {
+      return;
+    }
     const request = new AbortController();
     fetchDocuments(request.signal)
       .then((list) => {
@@ -69,7 +74,7 @@ export default function StudyRoomPage() {
         }
       });
     return () => request.abort();
-  }, [reloadCount]);
+  }, [reloadCount, sessionId]);
 
   if (session === null) {
     return null;
