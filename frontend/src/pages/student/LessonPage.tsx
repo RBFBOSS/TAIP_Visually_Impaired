@@ -184,6 +184,15 @@ export default function LessonPage() {
     return () => window.removeEventListener("evis:open-flashcards", open);
   }, [documentId, navigate]);
 
+  useEffect(() => {
+    const openQuiz = () =>
+      navigate(`/studyroom/${documentId}/quiz`, {
+        state: { lessonTitle: title, readIntro: true },
+      });
+    window.addEventListener("evis:open-quiz", openQuiz);
+    return () => window.removeEventListener("evis:open-quiz", openQuiz);
+  }, [documentId, title, navigate]);
+
   const handleViewPdf = async () => {
     if (!documentId) return;
     // Open the tab during the click so it is not blocked as a popup.

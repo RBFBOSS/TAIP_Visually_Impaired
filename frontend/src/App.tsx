@@ -4,7 +4,6 @@ import { useAuth } from "./auth/useAuth";
 import Layout from "./components/general/Layout";
 import AccountCreatedPage from "./pages/auth/AccountCreatedPage";
 import CreateAccountPage from "./pages/auth/CreateAccountPage";
-import DocumentsPage from "./pages/student/DocumentsPage";
 import StudyRoomPage from "./pages/student/StudyRoomPage";
 import LessonPage from "./pages/student/LessonPage";
 import FlashcardsPage from "./pages/student/FlashcardsPage";
@@ -30,7 +29,7 @@ function roleHome(
 function RequireSignedOut({ children }: { children: ReactNode }) {
   const { session, busy } = useAuth();
   if (session !== null && !busy) {
-    return <Navigate to={roleHome(session.role, "/documents")} replace />;
+    return <Navigate to={roleHome(session.role, "/studyroom")} replace />;
   }
   return <>{children}</>;
 }
@@ -128,14 +127,6 @@ function App() {
         element={
           <RequireSignedIn>
             <AccountCreatedPage />
-          </RequireSignedIn>
-        }
-      />
-      <Route
-        path="/documents"
-        element={
-          <RequireSignedIn>
-            <DocumentsPage />
           </RequireSignedIn>
         }
       />

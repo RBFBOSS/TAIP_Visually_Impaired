@@ -82,7 +82,7 @@ export default function SignInPage() {
         ? "/admin"
         : result.session.role === "validator"
           ? "/validator"
-          : "/documents?signed-in=1";
+          : "/studyroom";
     navigate(nextRoute);
   }
 

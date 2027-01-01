@@ -24,6 +24,14 @@ const COMMANDS: Record<string, () => void> = {
   "open pdf": () => window.dispatchEvent(new Event("evis:open-pdf")),
   help: () => window.dispatchEvent(new Event("evis:help")),
   "close help": () => window.dispatchEvent(new Event("evis:close-help")),
+  "open quiz": () => window.dispatchEvent(new Event("evis:open-quiz")),
+  "start quiz": () => card("start"),
+  skip: () => card("skip"),
+  "end quiz": () => card("end"),
+  again: () => card("again"),
+  hard: () => card("hard"),
+  good: () => card("good"),
+  easy: () => card("easy"),
 };
 
 export const COMMAND_LIST = Object.keys(COMMANDS);

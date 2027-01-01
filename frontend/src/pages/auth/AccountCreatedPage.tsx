@@ -17,7 +17,7 @@ export default function AccountCreatedPage() {
       </h1>
       <p>You can now upload your first document.</p>
       <p>
-        <Link to="/documents">Go to your documents</Link>
+        <Link to="/studyroom">Go to your documents</Link>
       </p>
     </>
   );
