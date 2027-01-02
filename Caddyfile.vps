@@ -1,0 +1,45 @@
+# Site and Grafana, both on the server's IP address. Caddy obtains a free
+# certificate for the IP address from Let's Encrypt (they are only issued with
+# the "shortlived" profile) and renews it by itself.
+
+http://5.222.120.233 {
+	# Port 80 only redirects to HTTPS. Let's Encrypt's HTTP challenge on port 80
+	# is answered by Caddy before this rule applies.
+	redir https://5.222.120.233{uri} 308
+}
+
+https://5.222.120.233 {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+
+	encode gzip
+
+	# Grafana's own metrics endpoint stays internal, like Prometheus and Loki.
+	# (Handle blocks apply in order, so this must come before the one below.)
+	handle /grafana/metrics {
+		respond 404
+	}
+
+	# Grafana (docker-compose.observability.yml) under /grafana/.
+	@grafana path /grafana /grafana/*
+	handle @grafana {
+		redir /grafana /grafana/ 308
+		reverse_proxy grafana:3000
+	}
+
+	# The API is only reachable under /api/; its metrics port (9100) is not
+	# proxied at all.
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Everything else is the single-page frontend.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     APP_ENV: str = "development"
     LOG_LEVEL: str = "INFO"
+    # Port of the internal Prometheus metrics server; 0 disables it.
+    METRICS_PORT: int = Field(default=0, ge=0, le=65535)
 
     # Database parts (used to build DATABASE_URL if not explicitly passed)
     DB_HOST: str = "localhost"

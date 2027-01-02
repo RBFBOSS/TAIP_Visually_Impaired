@@ -1,0 +1,114 @@
+name: taipdemo
+
+# Deployment on the VPS (https://5.222.120.233). Monitoring is added by
+# docker-compose.observability.yml, which is enabled through COMPOSE_FILE in
+# .env (see observability/README.md). Passwords come from .env and never from
+# this file.
+
+x-logging: &default-logging
+  # Keep Docker's own log files bounded; Fluent Bit reads them and sends them
+  # to Loki. The "labels" option adds the Compose service name to every line,
+  # which becomes the "service" label in Loki.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+    labels: "com.docker.compose.service"
+
+x-backend-env: &backend-env
+  APP_ENV: production
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: taip_flashcards_dev
+  DB_USER: taip_flashcards
+  DB_PASSWORD: ${POSTGRES_PASSWORD}
+  REDIS_URL: redis://redis:6379/0
+  SUPABASE_URL: ${SUPABASE_URL}
+  SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+  SUPABASE_BUCKET: pdf_files
+  GROQ_KEY: ${GROQ_KEY}
+  FRONTEND_ORIGIN: https://5.222.120.233
+  # Internal metrics endpoint; Prometheus (in the monitoring stack) scrapes it.
+  METRICS_PORT: "9100"
+
+services:
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: taip_flashcards
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: taip_flashcards_dev
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./backend/app/database/create_database.sql:/docker-entrypoint-initdb.d/01_create_database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U taip_flashcards -d taip_flashcards_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *default-logging
+
+  api:
+    build: ./backend
+    command: ["uvicorn", "app.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
+  worker:
+    build: ./backend
+    command: ["arq", "app.worker.WorkerSettings"]
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.vps
+      args:
+        VITE_API_BASE_URL: /api
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.vps:/etc/caddy/Caddyfile:ro
+      # Caddy keeps its certificate and ACME account in /data; without a named
+      # volume they would be lost each time the container is recreated.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:

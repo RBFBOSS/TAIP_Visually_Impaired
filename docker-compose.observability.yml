@@ -1,0 +1,93 @@
+# Monitoring for the VPS: Prometheus (metrics), Loki (log storage), Fluent Bit
+# (ships Docker's log files to Loki), Node exporter (host metrics) and Grafana
+# (dashboards). It shares the network of docker-compose.vps.yml; enable both
+# files through COMPOSE_FILE in .env (see observability/README.md).
+
+x-monitoring: &monitoring
+  # Monitored containers are the first to be stopped if the server runs out
+  # of memory, so the site keeps running. Each one also has a hard limit.
+  oom_score_adj: 900
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+      labels: "com.docker.compose.service"
+
+services:
+
+  prometheus:
+    <<: *monitoring
+    image: prom/prometheus:v3.13.7
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      # Prometheus' own web UI, reachable only from the server itself:
+      #   ssh -L 9090:127.0.0.1:9090 root@5.222.120.233
+      # then open http://127.0.0.1:9090 in a browser.
+      - "127.0.0.1:9090:9090"
+    mem_limit: 200m
+
+  loki:
+    <<: *monitoring
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/config.yml"]
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/config.yml:ro
+      - loki-data:/loki
+    mem_limit: 150m
+
+  fluent-bit:
+    <<: *monitoring
+    image: fluent/fluent-bit:5.2.3
+    command: ["fluent-bit", "-c", "/fluent-bit/etc/fluent-bit.yaml"]
+    # Docker's log files are readable by root only.
+    user: "0"
+    volumes:
+      - ./observability/fluent-bit/fluent-bit.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
+      - /var/lib/docker/containers:/var/log/containers:ro
+      - fluent-bit-data:/var/db/fluent-bit
+    mem_limit: 48m
+
+  node-exporter:
+    <<: *monitoring
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host/root
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+    mem_limit: 32m
+
+  grafana:
+    <<: *monitoring
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+    volumes:
+      - ./observability/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      # Grafana itself is served by Caddy at https://5.222.120.233/grafana/.
+      # This loopback port is used by scripts/grafana_setup.py.
+      - "127.0.0.1:3000:3000"
+    mem_limit: 256m
+
+volumes:
+  prometheus-data:
+  loki-data:
+  fluent-bit-data:
+  grafana-data:

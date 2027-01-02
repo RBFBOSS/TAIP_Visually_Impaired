@@ -1,0 +1,62 @@
+# Fluent Bit reads Docker's own log files (one per container) and sends each
+# line to Loki with a "service" label holding the Compose service name. Docker
+# adds that name to every line through the "labels" log option in the Compose
+# files; no access to the Docker socket is needed.
+
+service:
+  flush: 5
+  log_level: warn
+
+parsers:
+  # Docker's log line: {"log": "...", "stream": "stdout", "attrs": {...}, "time": "..."}
+  - name: docker
+    format: json
+    time_key: time
+    time_format: "%Y-%m-%dT%H:%M:%S.%L"
+    time_keep: on
+
+pipeline:
+  inputs:
+    - name: tail
+      # One sub-directory per container: <container id>/<container id>-json.log
+      path: /var/log/containers/*/*.log
+      tag: docker.*
+      parser: docker
+      # Only lines written from now on (Loki rejects old ones); files that
+      # appear later, for new containers, are read from the start.
+      read_from_head: off
+      refresh_interval: 10
+      skip_long_lines: on
+      # Remembers the read position, so nothing is sent twice after a restart.
+      db: /var/db/fluent-bit/containers.pos
+
+  filters:
+    # service = the Compose service name from the "attrs" field, or "unknown"
+    # for containers started outside Compose. (Fluent Bit 5's Loki output also
+    # adds a "service_name" label with the same value; that is its own doing.)
+    - name: lua
+      match: docker.*
+      call: add_service
+      code: |
+        function add_service(tag, timestamp, record)
+          local attrs = record["attrs"]
+          local service = "unknown"
+          if attrs ~= nil then
+            service = attrs["com.docker.compose.service"] or "unknown"
+          end
+          record["service"] = service
+          return 2, timestamp, record
+        end
+
+  outputs:
+    - name: loki
+      match: docker.*
+      host: loki
+      port: 3100
+      labels: job=container
+      label_keys: $service
+      # Everything except the message itself is dropped, so Loki stores the
+      # application's own log line (JSON for the API and worker).
+      remove_keys: attrs, stream, time, service
+      drop_single_key: raw
+      line_format: json

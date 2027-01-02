@@ -1,4 +1,6 @@
+import asyncio
 from contextlib import asynccontextmanager
+from functools import partial
 import logging
 import os
 
@@ -6,8 +8,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client
 
+from app.core import metrics
 from app.core.config import settings
 from app.core.jobs import ArqJobQueue
+from app.core.logging import configure_logging
 from app.core.redis import create_arq_pool, create_redis_client
 from app.core.storage.supabase_storage import SupabasePdfStorageRepository
 from app.database.base import check_database_connection
@@ -22,8 +26,22 @@ from app.modules.validator.routes import router as validator_router
 logger = logging.getLogger(__name__)
 
 
+async def _queue_reachable(app: FastAPI) -> bool:
+    client = getattr(app.state, "redis", None)
+    if client is None:
+        return False
+    try:
+        await client.ping()
+        return True
+    except Exception:
+        return False
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_logging("api")
+    metrics.start_server()
+
     if not check_database_connection():
         raise RuntimeError("Database connection check failed on startup.")
 
@@ -58,9 +76,16 @@ async def lifespan(app: FastAPI):
         app.state.arq_pool = None
         app.state.job_queue = None
 
+    probes = [
+        asyncio.create_task(metrics.watch(metrics.DATABASE_UP, metrics.database_ok)),
+        asyncio.create_task(metrics.watch(metrics.QUEUE_UP, partial(_queue_reachable, app))),
+    ]
+
     try:
         yield
     finally:
+        for probe in probes:
+            probe.cancel()
         if arq_pool is not None:
             await arq_pool.aclose()
         await redis_client.aclose()
@@ -78,6 +103,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    application.add_middleware(metrics.RequestMetricsMiddleware)
 
     application.include_router(documents_router)
     application.include_router(generation_router)

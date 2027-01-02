@@ -1,8 +1,10 @@
 import asyncio
 import logging
+import time
 from typing import Any
 from uuid import UUID
 
+from app.core import metrics
 from app.modules.generation.dependencies import build_generation_service
 
 logger = logging.getLogger(__name__)
@@ -52,16 +54,22 @@ async def generate_study_material_task(
         preserve_approved,
     )
 
-    await asyncio.to_thread(
-        _run_generation_sync,
-        session_maker,
-        UUID(document_id),
-        UUID(user_id),
-        start_page,
-        end_page,
-        force_regenerate,
-        preserve_approved,
-    )
+    started = time.perf_counter()
+    try:
+        await asyncio.to_thread(
+            _run_generation_sync,
+            session_maker,
+            UUID(document_id),
+            UUID(user_id),
+            start_page,
+            end_page,
+            force_regenerate,
+            preserve_approved,
+        )
+    except Exception:
+        metrics.record_generation_job("failure", time.perf_counter() - started)
+        raise
+    metrics.record_generation_job("success", time.perf_counter() - started)
 
     redis = ctx.get("redis")
     if redis is not None:
