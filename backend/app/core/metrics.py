@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from arq.constants import default_queue_name
-from prometheus_client import Counter, Gauge, Histogram, Summary, start_http_server
+from prometheus_client import REGISTRY, Counter, Gauge, Histogram, Summary, start_http_server
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -49,12 +49,29 @@ WORKER_DATABASE_UP = Gauge("worker_database_up", "1 when the database answers a 
 
 _server_started = False
 
+# Gauges that only one of the two processes measures. The other process does
+# not export them at all, so that a value is never missing where it is expected
+# and never a stale 0 somewhere else.
+GAUGES_OF = {
+    "api": (DATABASE_UP, QUEUE_UP),
+    "worker": (QUEUE_SIZE, WORKER_DATABASE_UP),
+}
 
-def start_server() -> None:
-    """Serve the metrics on ``METRICS_PORT``; does nothing when the port is unset."""
+
+def start_server(service: str) -> None:
+    """Serve the metrics of ``service`` ("api" or "worker") on ``METRICS_PORT``.
+
+    Does nothing when the port is unset."""
     global _server_started
     if _server_started or not settings.METRICS_PORT:
         return
+    for owner, gauges in GAUGES_OF.items():
+        if owner != service:
+            for gauge in gauges:
+                try:
+                    REGISTRY.unregister(gauge)
+                except KeyError:
+                    pass  # already removed in this process
     start_http_server(settings.METRICS_PORT, addr="0.0.0.0")
     _server_started = True
 

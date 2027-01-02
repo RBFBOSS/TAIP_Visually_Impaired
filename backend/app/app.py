@@ -40,7 +40,7 @@ async def _queue_reachable(app: FastAPI) -> bool:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging("api")
-    metrics.start_server()
+    metrics.start_server("api")
 
     if not check_database_connection():
         raise RuntimeError("Database connection check failed on startup.")

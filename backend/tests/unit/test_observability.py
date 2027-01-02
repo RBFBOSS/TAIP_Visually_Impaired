@@ -175,9 +175,29 @@ def test_unknown_paths_are_grouped_and_failures_count_as_500():
 def test_metrics_server_is_off_by_default(monkeypatch):
     monkeypatch.setattr(settings, "METRICS_PORT", 0)
 
-    metrics.start_server()
+    metrics.start_server("api")
 
     assert metrics._server_started is False
+
+
+def test_each_service_exports_only_the_gauges_it_measures(monkeypatch):
+    started = []
+    monkeypatch.setattr(settings, "METRICS_PORT", 9100)
+    monkeypatch.setattr(metrics, "_server_started", False)
+    monkeypatch.setattr(metrics, "start_http_server", lambda port, addr: started.append(port))
+    removed = []
+    try:
+        metrics.start_server("worker")
+        removed.append(REGISTRY.get_sample_value("worker_queue_size"))
+        removed.append(REGISTRY.get_sample_value("api_database_up"))
+    finally:
+        for gauge in metrics.GAUGES_OF["api"]:
+            REGISTRY.register(gauge)
+    assert started == [9100]
+    assert metrics._server_started is True
+    # The worker keeps its own gauges and no longer exports the API's.
+    assert removed[0] is not None
+    assert removed[1] is None
 
 
 class _AsyncRedis:

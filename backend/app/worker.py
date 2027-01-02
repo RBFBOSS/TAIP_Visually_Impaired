@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 async def startup(ctx: dict[str, Any]) -> None:
     """Initialize shared resources when the ARQ worker starts."""
     configure_logging("worker")
-    metrics.start_server()
+    metrics.start_server("worker")
     ctx["session_maker"] = SessionLocal
     ctx["probe_tasks"] = [
         asyncio.create_task(
