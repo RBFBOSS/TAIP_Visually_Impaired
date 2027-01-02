@@ -215,7 +215,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "api_database_up or vector(0)",
+          "expr": "max(api_database_up) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -285,7 +285,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "api_job_queue_up or vector(0)",
+          "expr": "max(api_job_queue_up) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -355,7 +355,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "worker_queue_size or vector(0)",
+          "expr": "max(worker_queue_size) or vector(0)",
           "instant": true,
           "range": false
         }

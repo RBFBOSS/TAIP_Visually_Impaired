@@ -175,9 +175,11 @@ def overview():
     y = 1
     p.append(status_panel(2, "API", 'up{job="api"}', 0, y, 5))
     p.append(status_panel(3, "Worker", 'up{job="worker"}', 5, y, 5))
-    p.append(status_panel(4, "Database", "api_database_up or vector(0)", 10, y, 5))
-    p.append(status_panel(5, "Job queue", "api_job_queue_up or vector(0)", 15, y, 5))
-    p.append(count_panel(6, "Jobs waiting", "worker_queue_size or vector(0)", 20, y, 4, [
+    # max() drops the labels, so the fallback 0 below replaces a missing value
+    # instead of appearing next to it (PromQL "or" matches on all labels).
+    p.append(status_panel(4, "Database", "max(api_database_up) or vector(0)", 10, y, 5))
+    p.append(status_panel(5, "Job queue", "max(api_job_queue_up) or vector(0)", 15, y, 5))
+    p.append(count_panel(6, "Jobs waiting", "max(worker_queue_size) or vector(0)", 20, y, 4, [
         {"color": "orange", "value": 5}, {"color": "red", "value": 20},
     ]))
     y += 4
