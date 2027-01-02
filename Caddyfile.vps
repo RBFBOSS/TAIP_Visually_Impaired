@@ -2,6 +2,13 @@
 # certificate for the IP address from Let's Encrypt (they are only issued with
 # the "shortlived" profile) and renews it by itself.
 
+{
+	# Browsers and curl do not send the IP address in the TLS handshake (SNI),
+	# which Caddy otherwise uses to pick the certificate. This makes Caddy use
+	# the certificate for the IP address for them too.
+	fallback_sni 5.222.120.233
+}
+
 http://5.222.120.233 {
 	# Port 80 only redirects to HTTPS. Let's Encrypt's HTTP challenge on port 80
 	# is answered by Caddy before this rule applies.
